@@ -31,8 +31,17 @@ does not exist yet.
 - `src/components/ToolsHub.tsx` — nested `/tools/*` tools
 - `src/config/ecosystemLinks.ts` — cross-site nav (main, PID, VTX)
 - `src/lib/firebase/` — Firebase init
-- `functions/index.js` — `geminiProxy` (production AI), `ratePostV2`, `onCommentCreated`/
-  `onCommentDeleted`, `backfillPosts`, `postMeta`
+- `functions/index.js` — thin wrappers: `geminiProxy` (production AI), `ratePostV2`,
+  `onCommentCreated`/`onCommentDeleted`, `backfillPosts`, `postMeta`, and the reputation
+  functions below
+- `functions/rating.js` — the `ratePostV2` transaction (also moves the author's post score)
+- `functions/reputation/` — pilot reputation: `learn.js` (builds, post score), `fly.js`
+  (`checkInToEvent`, `confirmAttendance`), `trade.js` (`onDealWritten`, `onReviewCreated`),
+  `moderation.js` (`moderateUser`), `recent.js` (`recomputeRecentReputation`, daily),
+  `backfill.js` (one-off, via `scripts/backfill-reputation.mjs`; not a function)
+- `functions/config/reputation.json` — the ONE place for vote weights, check-in window/radius,
+  trust thresholds and the region/discipline/protocol enums (SPA reads it via
+  `src/config/reputation.ts`)
 - `functions/postMeta.js` — per-post `<head>` for posts created since the last deploy, and a
   real 404 for unknown post ids
 - `build/seoPrerender.ts` — Vite plugin: writes `dist/<path>/index.html` per sitemap URL,
@@ -91,5 +100,21 @@ the build. CI runs `lint` and `test` on every PR.
   canonical, no hreflang (`hasLanguageAlternates` in `routeMeta.ts`). Every other route is
   prerendered in both languages with reciprocal hreflang; `firebase.json` has a second shell
   rewrite (`/app-shell-en.html`) and `/en/post/**` → `postMeta`.
+- **Pilot reputation is server-owned.** `users.stats`, `trustLevel`, `restricted`, and every
+  `counted` / `hostCounted` marker are written only by Cloud Functions; `firestore.rules`
+  refuses them from the client (`tests/emulator/rules.reputation.test.ts`). Every counter is
+  moved inside a transaction that also checks/sets its marker (or a `reputationLedger` entry
+  for deletable sources), so a re-delivered trigger or a retried call counts once — keep it
+  that way, and add the double-delivery test for any new counter. Every counting
+  transaction also writes a dated `reputationLedger` entry; `last12m` is recomputed from it.
+- **Moderation** comes only from the `moderator` custom claim (`scripts/set-moderator.mjs`),
+  never from a profile field. `users/{uid}` is readable by any signed-in member, so it holds
+  only `restricted: true`; the reason is in `moderation/{uid}` (moderator-only).
+- **Contact is private**: phone/Telegram live in `users/{uid}/private/contact`, readable by
+  the owner or a viewer with a server-written `contactGrants/{viewerUid}` (active deal).
+  Marketplace listings may not carry `phone`.
+- **Emulator tests**: `npm run test:emulator` (JDK 21) runs `tests/emulator/**` — rules and
+  the function handlers against the Firestore emulator under `demo-dronehub`. CI runs it in
+  `.github/workflows/emulator-tests.yml`.
 - **No `alert()` / `window.confirm()`.** Use `useToast()` and the inline two-step
   confirm pattern (see `CommentBody.tsx`).
