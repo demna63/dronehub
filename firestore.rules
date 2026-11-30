@@ -146,8 +146,15 @@ service cloud.firestore {
       // orderBy skips documents that lack the field, so a post created without
       // it never appears in the ranked feed at all. 50 is PRIOR_MEAN, the same
       // value the scoring function returns for an unrated post.
+      //
+      // `en` / `languages` are the news agent's translation (Admin SDK, so
+      // these rules never see it). A client may not set them: the English UI
+      // shows `en` in place of `title`/`content` (src/utils/localizePost.ts),
+      // so an author could otherwise publish harmless Georgian with different
+      // English that only English readers — and no Georgian moderator — see.
       allow create: if isAuthenticated()
         && request.resource.data.authorId == request.auth.uid
+        && !request.resource.data.keys().hasAny(['en', 'languages'])
         && withinSize('title', 300)
         && withinSize('content', 20000)
         && request.resource.data.telemetryScore == 50
@@ -312,6 +319,14 @@ service cloud.firestore {
     match /meetRooms/{roomId} {
       allow read: if true;
       allow write: if isAdmin();
+    }
+
+    // News feed for the "dronehub news" Android app (DroneHub + Intel Brief tabs).
+    // Written only by the dronehub-news agents with admin credentials (bypass rules);
+    // without this read rule the app gets 403 PERMISSION_DENIED.
+    match /daily_news/{docId} {
+      allow read: if true;
+      allow write: if false;
     }
 
     // Per-user daily AI budget, written only by the geminiProxy Cloud Function
