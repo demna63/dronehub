@@ -66,7 +66,7 @@ the build. CI runs `lint` and `test` on every PR.
   A commenter is usually not the post's author, so the client cannot maintain it.
 - **Constants duplicated by necessity** (`PRIOR_MEAN`, `PRIOR_WEIGHT`, the rating scale,
   the input length caps) live in both `src/utils/telemetry.ts` / `src/constants/limits.ts`
-  and in `functions/index.js` / `firestore.rules`. `src/utils/constants.mirror.test.ts`
+  and in `functions/rating.js` / `firestore.rules`. `src/utils/constants.mirror.test.ts`
   fails the build if they drift.
 - **Timestamps**: always read `createdAt` through `toDate()` in `src/utils/dates.ts`.
   Firestore returns a `Timestamp`; `new Date(that)` is an Invalid Date, and `date-fns`

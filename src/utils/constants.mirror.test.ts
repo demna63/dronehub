@@ -20,12 +20,12 @@ import { COMMENT_MAX_LENGTH, MESSAGE_MAX_LENGTH, POST_CONTENT_MAX_LENGTH, POST_T
 const readRepoFile = (relative: string) =>
   readFileSync(resolve(__dirname, '../..', relative), 'utf8');
 
-describe('telemetry constants mirror functions/index.js', () => {
-  const source = readRepoFile('functions/index.js');
+describe('telemetry constants mirror functions/rating.js', () => {
+  const source = readRepoFile('functions/rating.js');
 
   const numberFor = (key: string): number => {
     const match = source.match(new RegExp(`${key}\\s*:\\s*(-?\\d+(?:\\.\\d+)?)`));
-    expect(match, `${key} not found in functions/index.js`).not.toBeNull();
+    expect(match, `${key} not found in functions/rating.js`).not.toBeNull();
     return Number(match![1]);
   };
 
