@@ -315,6 +315,24 @@ exports.confirmAttendance = onCall({ region: 'us-central1', cors: true }, (reque
   return fly.checkIn(db, { eventId: assertEventId(eventId), attendeeUid, callerUid: uid, method: 'host' });
 });
 
+// Close a flight. The host may do it once it has started; the hourly job closes
+// the rest after the check-in window. Either way `eventsHosted` moves only for a
+// completed flight with enough verified check-ins (functions/reputation/fly.js).
+exports.completeEvent = onCall({ region: 'us-central1', cors: true }, (request) => {
+  const uid = request.auth && request.auth.uid;
+  if (!uid) throw new HttpsError('unauthenticated', 'Sign in.');
+  const { eventId } = request.data || {};
+  return fly.completeEvent(db, { eventId: assertEventId(eventId), callerUid: uid });
+});
+
+exports.completeFinishedEvents = onSchedule(
+  { schedule: 'every 60 minutes', timeZone: 'Asia/Tbilisi', region: FIRESTORE_REGION, timeoutSeconds: 300 },
+  async () => {
+    const result = await fly.completeFinishedEvents(db);
+    console.log('completeFinishedEvents', result);
+  },
+);
+
 // =============================================================================
 // REPUTATION — TRADE (functions/reputation/trade.js)
 // =============================================================================

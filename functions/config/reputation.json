@@ -104,6 +104,7 @@
     },
     "eventMaxDurationHours": 12,
     "eventMaxCoHosts": 3,
-    "timeZone": "Asia/Tbilisi"
+    "timeZone": "Asia/Tbilisi",
+    "minCheckInsForHosted": 2
   }
 }
