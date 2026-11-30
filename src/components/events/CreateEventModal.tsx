@@ -2,9 +2,9 @@ import React, { useEffect, useState } from 'react';
 import Modal from '../Modal';
 import { useLanguage } from '../../contexts/useLanguage';
 import { useToast } from '../../contexts/useToast';
-import { apiService } from '../../services/apiService';
 import { createEvent } from '../../services/eventsService';
-import type { Spot, User } from '../../types';
+import type { FlySpot, User } from '../../types';
+import { listApprovedSpots } from '../../services/spotsService';
 
 interface CreateEventModalProps {
   isOpen: boolean;
@@ -34,7 +34,7 @@ const toLocalInput = (date: Date): string => {
 const CreateEventModal: React.FC<CreateEventModalProps> = ({ isOpen, currentUser, onClose, onCreated }) => {
   const { t } = useLanguage();
   const { showToast } = useToast();
-  const [spots, setSpots] = useState<Spot[]>([]);
+  const [spots, setSpots] = useState<FlySpot[]>([]);
   const [spotsFailed, setSpotsFailed] = useState(false);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -47,8 +47,8 @@ const CreateEventModal: React.FC<CreateEventModalProps> = ({ isOpen, currentUser
     if (!isOpen) return;
     let cancelled = false;
     setSpotsFailed(false);
-    apiService.getSpots()
-      .then((list) => { if (!cancelled) setSpots([...list].sort((a, b) => a.name.localeCompare(b.name))); })
+    listApprovedSpots()
+      .then((list) => { if (!cancelled) setSpots(list); })
       .catch(() => { if (!cancelled) setSpotsFailed(true); });
     return () => { cancelled = true; };
   }, [isOpen]);

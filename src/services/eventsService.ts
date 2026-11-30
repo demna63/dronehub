@@ -36,6 +36,24 @@ export const listUpcomingEvents = async (max = 40): Promise<FlightEvent[]> => {
   return snap.docs.map((d) => ({ id: d.id, ...d.data() }) as FlightEvent);
 };
 
+/** Spots that have a scheduled flight from now on (the map's "upcoming flight" filter). */
+export const listUpcomingEventSpotIds = async (): Promise<Set<string>> => {
+  const snap = await getDocs(query(
+    collection(db, EVENTS), where('status', '==', 'scheduled'), where('startsAt', '>=', Timestamp.now()),
+    orderBy('startsAt', 'asc'), limit(200),
+  ));
+  return new Set(snap.docs.map((d) => String(d.get('spotId'))));
+};
+
+/** Scheduled flights at one spot, soonest first. */
+export const listSpotEvents = async (spotId: string): Promise<FlightEvent[]> => {
+  const snap = await getDocs(query(
+    collection(db, EVENTS), where('spotId', '==', spotId), where('startsAt', '>=', Timestamp.now()),
+    orderBy('startsAt', 'asc'), limit(20),
+  ));
+  return snap.docs.map((d) => ({ id: d.id, ...d.data() }) as FlightEvent).filter((e) => e.status === 'scheduled');
+};
+
 export const getEvent = async (eventId: string): Promise<FlightEvent | null> => {
   const snap = await getDoc(doc(db, EVENTS, eventId));
   return snap.exists() ? ({ id: snap.id, ...snap.data() } as FlightEvent) : null;

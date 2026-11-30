@@ -57,6 +57,12 @@ export const getSpot = async (spotId: string): Promise<FlySpot | null> => {
   }
 };
 
+/** Approved spots by name, for pickers (the event form). Capped: the map is the browsing UI. */
+export const listApprovedSpots = async (max = 200): Promise<FlySpot[]> => {
+  const snap = await getDocs(query(collection(db, 'spots'), where('moderationStatus', '==', 'approved'), limit(max)));
+  return snap.docs.map((d) => toSpot(d.id, d.data())).sort((a, b) => a.name.localeCompare(b.name));
+};
+
 /** The caller's own pins, any moderation status. */
 export const getMySpots = async (uid: string): Promise<FlySpot[]> => {
   const snap = await getDocs(query(collection(db, 'spots'), where('authorId', '==', uid), orderBy('createdAt', 'desc'), limit(100)));

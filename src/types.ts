@@ -406,51 +406,6 @@ export type DroneBuildDraft = Omit<DroneBuild, 'id' | 'userId' | 'createdAt'>;
 // 10. რუკის ლოკაციები (Map spots)
 // =====================
 
-/** Spot categories the map knows how to colour; anything else falls back to the default pin. */
-export type SpotType = 'bando' | 'cinematic' | 'freestyle' | 'racing' | 'open';
-
-/** Absent on older documents, which stay flyable. */
-export type SpotStatus = 'open' | 'closed';
-
-/** A flying location pinned on the community map. */
-export interface Spot {
-  id: string;
-  name: string;
-  /** Primary type. The first of `types` when a pin fits more than one. */
-  type: SpotType | string;
-  /** Every type that fits this pin. Absent on spots saved before multi-type. */
-  types?: SpotType[];
-  /** Current field name. */
-  description?: string;
-  /** Legacy field name kept for documents written before the rename. */
-  desc?: string;
-  warnings?: string;
-  /** Public download URL. Empty or absent means no photo. */
-  image?: string;
-  status?: SpotStatus;
-  parking?: boolean;
-  power?: boolean;
-  /** Display name of the submitter. */
-  author?: string;
-  /** Firestore uid of the submitter; the security rules pin this to the caller. */
-  authorId?: string;
-  lat: number;
-  lng: number;
-  createdAt?: TimestampLike;
-}
-
-/** The user-supplied half of a new spot; ownership and timestamp are set server-side. */
-export type SpotDraft = Pick<
-  Spot,
-  'name' | 'type' | 'types' | 'description' | 'warnings' | 'author' | 'lat' | 'lng' | 'image' | 'status' | 'parking' | 'power'
->;
-
-/** What the owner may change. `authorId` stays put; the rules reject anything else. */
-export type SpotUpdate = Pick<
-  Spot,
-  'name' | 'type' | 'types' | 'description' | 'warnings' | 'lat' | 'lng' | 'image' | 'status' | 'parking' | 'power'
->;
-
 /**
  * A FLY spot (spots/{id}). Enums come from functions/config/reputation.json
  * `fly`; firestore.rules enforces them. `geohash` is written by onSpotWritten.

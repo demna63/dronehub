@@ -457,28 +457,6 @@ export const markNotificationAsReadInFirestore = async (notificationId: string):
   await updateDoc(notificationRef, { read: true });
 };
 
-export const getSpotsFromFirestore = async (): Promise<DocumentData[]> => {
-  const q = query(collection(db, 'spots'), orderBy('createdAt', 'desc'), limit(COLLECTION_LIMIT));
-  const snapshot = await getDocs(q);
-  return snapshot.docs.map((document) => ({ id: document.id, ...document.data() }));
-};
-
-export const addSpotToFirestore = async (spotData: DocumentData): Promise<{ id: string; data: DocumentData }> => {
-  const payload = sanitizeFirestoreData(spotData);
-  const docRef = await addDoc(collection(db, 'spots'), payload);
-  return { id: docRef.id, data: payload };
-};
-
-export const updateSpotInFirestore = async (spotId: string, data: DocumentData): Promise<void> => {
-  if (!isValidId(spotId)) return;
-  await updateDoc(doc(db, 'spots', spotId), sanitizeFirestoreData(data));
-};
-
-export const deleteSpotFromFirestore = async (spotId: string): Promise<void> => {
-  if (!isValidId(spotId)) return;
-  await deleteDoc(doc(db, 'spots', spotId));
-};
-
 export const deleteDroneBuildFromFirestore = async (buildId: string): Promise<void> => {
   if (!isValidId(buildId)) return;
   await deleteDoc(doc(db, 'droneBuilds', buildId));

@@ -19,6 +19,7 @@
     "lint:strict": "node ./node_modules/eslint/bin/eslint.js . --ext ts,tsx,js --report-unused-disable-directives --max-warnings 0"
   },
   "dependencies": {
+    "@googlemaps/markerclusterer": "^2.6.2",
     "@vis.gl/react-google-maps": "^1.10.0",
     "date-fns": "^4.1.0",
     "firebase": "^13.0.0",

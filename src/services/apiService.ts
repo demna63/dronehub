@@ -4,9 +4,6 @@ import {
   addCommentToFirestore,
   addDroneBuildToFirestore,
   addPostToFirestore,
-  addSpotToFirestore,
-  deleteSpotFromFirestore,
-  updateSpotInFirestore,
   addSTLItemToFirestore,
   addVlogToFirestore,
   createNotificationInFirestore,
@@ -23,7 +20,6 @@ import {
   type PostSort,
   getUserTelemetryVote,
   getPresetsFromFirestore,
-  getSpotsFromFirestore,
   getSTLFilesFromFirestore,
   getUserDroneBuildsFromFirestore,
   getVlogsFromFirestore,
@@ -41,9 +37,6 @@ import type {
   VlogEntry,
   MeetRoomData,
   DroneBuild,
-  Spot,
-  SpotDraft,
-  SpotUpdate,
   StlFile,
   StlFileDraft,
 } from '../types';
@@ -464,49 +457,6 @@ try {
   async getCategories() {
     return [];
   },
-  
-  async getSpots(): Promise<Spot[]> {
-    return (await getSpotsFromFirestore()) as Spot[];
-  },
-
-  async addSpot(spotData: SpotDraft, user: User) {
-    try {
-      const newSpot = {
-        ...spotData,
-        // The rule pins ownership to the caller. Without this the write was
-        // rejected outright, and the UI only said "შეცდომა".
-        authorId: user.id,
-        author: spotData.author?.trim() || user.name,
-        createdAt: serverTimestamp()
-      };
-      const createdSpot = await addSpotToFirestore(newSpot);
-      return { id: createdSpot.id, ...newSpot };
-    } catch (error) {
-      console.error("Error adding spot:", error);
-      throw error;
-    }
-  },
-
-  async updateSpot(spotId: string, data: SpotUpdate): Promise<void> {
-    try {
-      await updateSpotInFirestore(spotId, { ...data, updatedAt: serverTimestamp() });
-    } catch (error) {
-      console.error("Error updating spot:", error);
-      throw error;
-    }
-  },
-
-  async deleteSpot(spotId: string): Promise<void> {
-    try {
-      await deleteSpotFromFirestore(spotId);
-    } catch (error) {
-      console.error("Error deleting spot:", error);
-      throw error;
-    }
-  },
-  // ---------------------------------------------------------
-  // 9. DRONE BUILDS (GARAGE)
-  // ---------------------------------------------------------
   
   async getUserDroneBuilds(userId: string) {
     return await getUserDroneBuildsFromFirestore(userId);

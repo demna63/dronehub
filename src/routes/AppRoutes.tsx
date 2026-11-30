@@ -48,7 +48,8 @@ const ToolsHub = lazyWithRetry(() => import('../components/ToolsHub'));
 const AdminDashboard = lazyWithRetry(() => import('../components/AdminDashboard'));
 const SavedPosts = lazyWithRetry(() => import('../components/SavedPosts'));
 const SearchPage = lazyWithRetry(() => import('../components/SearchPage'));
-const SpotMap = lazyWithRetry(() => import('../components/SpotMap'));
+const SpotsMapPage = lazyWithRetry(() => import('../components/fly/SpotsMapPage'));
+const SpotPage = lazyWithRetry(() => import('../components/fly/SpotPage'));
 const VlogSection = lazyWithRetry(() => import('../components/VlogSection'));
 const MeetSection = lazyWithRetry(() => import('../components/MeetSection'));
 const MeetRoom = lazyWithRetry(() => import('../components/MeetRoom'));
@@ -204,7 +205,8 @@ const AppRoutes: React.FC<AppRoutesProps> = ({
               listings that happened to be in the currently loaded posts. */}
           <Route path="/market" element={<MarketplaceList currentUser={currentUser} onLoginRequest={onLoginRequest} onCreateListing={onOpenMarketModal} />} />
           <Route path="/market/category/:categoryId" element={<MarketplaceList currentUser={currentUser} onLoginRequest={onLoginRequest} onCreateListing={onOpenMarketModal} />} />
-          <Route path="/map" element={<SpotMap currentUser={currentUser} onLoginClick={onLoginRequest} />} />
+          <Route path="/map" element={<SpotsMapPage currentUser={currentUser} onLoginClick={onLoginRequest} />} />
+          <Route path="/spots/:spotId" element={<SpotPage currentUser={currentUser} onLoginRequest={onLoginRequest} />} />
           <Route path="/chat" element={authPending ? <RouteFallback /> : currentUser ? <GlobalChat currentUser={currentUser} onUserClick={(id) => navigate(`/u/${id}`)} onLoginClick={onLoginRequest} /> : <Navigate to="/" replace />} />
           <Route path="/meet" element={<OnRouteMount run={fetchMeetRooms}><MeetSection rooms={meetRooms} user={currentUser} onOpenRoom={(id) => navigate(`/meet/${id}`)} onLoginClick={onLoginRequest} /></OnRouteMount>} />
           <Route path="/meet/:roomId" element={<OnRouteMount run={fetchMeetRooms}><MeetRoomPage rooms={meetRooms} user={currentUser} onLoginRequest={onLoginRequest} /></OnRouteMount>} />
