@@ -1,5 +1,5 @@
 import React from 'react';
-import { BadgeCheck, Calendar, MapPin, Settings, Wrench } from 'lucide-react';
+import { BadgeCheck, Calendar, MapPin, Radio, Settings, Wrench } from 'lucide-react';
 import type { User } from '../types';
 import Avatar from './Avatar';
 import { formatMonthYear } from '../utils/dates';
@@ -7,15 +7,17 @@ import { normalizeSocialUrl } from '../utils/socialUrl';
 import { useLanguage } from '../contexts/useLanguage';
 import { SIDEBAR_CATEGORIES } from '../constants/navigation';
 import { SOCIAL_FIELDS, experienceLevelKey, isExperienceLevel } from '../constants/profile';
+import { REPUTATION } from '../config/reputation';
+import ReputationSignals from './profile/ReputationSignals';
+import TrustBadges from './profile/TrustBadges';
 
 interface ProfileHeaderProps {
   profileUser: User;
   isOwnProfile: boolean;
   onEditProfile: () => void;
   postsCount?: number;
-  buildsCount?: number;
-  /** Mean stars across rated posts. Null when nobody has rated any of them. */
-  rating?: number | null;
+  /** Shown under the header, e.g. the report button on someone else's profile. */
+  footer?: React.ReactNode;
 }
 
 const Stat: React.FC<{ value: string; label: string }> = ({ value, label }) => (
@@ -35,8 +37,7 @@ const ProfileHeader: React.FC<ProfileHeaderProps> = ({
   isOwnProfile,
   onEditProfile,
   postsCount = 0,
-  buildsCount = 0,
-  rating = null,
+  footer,
 }) => {
   const { t, language } = useLanguage();
   const joined = formatMonthYear(profileUser.createdAt, language);
@@ -45,6 +46,16 @@ const ProfileHeader: React.FC<ProfileHeaderProps> = ({
     ? t(experienceLevelKey(profileUser.experienceLevel))
     : '';
   const interests = (profileUser.droneInterests ?? []).map((id) => id.trim()).filter(Boolean);
+  // A coarse region from the fixed list; the legacy free-text location only
+  // until the pilot picks one.
+  const region = profileUser.region && REPUTATION.regions.includes(profileUser.region)
+    ? t(`region_${profileUser.region}`)
+    : profileUser.location;
+  const disciplines = (profileUser.disciplines ?? []).filter((id) => REPUTATION.disciplines.includes(id));
+  const protocol = profileUser.radio?.protocol && REPUTATION.radioProtocols.includes(profileUser.radio.protocol)
+    ? t(`protocol_${profileUser.radio.protocol}`)
+    : '';
+  const radio = [profileUser.radio?.model?.trim(), protocol].filter(Boolean).join(' · ');
   const links = SOCIAL_FIELDS.flatMap((field) => {
     const href = normalizeSocialUrl(profileUser.socialLinks?.[field.id]);
     return href ? [{ ...field, href }] : [];
@@ -82,10 +93,16 @@ const ProfileHeader: React.FC<ProfileHeaderProps> = ({
             </h1>
 
             <div className="flex flex-wrap items-center justify-center sm:justify-start gap-x-4 gap-y-2 mt-2 text-xs font-bold text-ink-3">
-              {profileUser.location && (
+              {region && (
                 <span className="flex items-center gap-1.5">
                   <MapPin size={14} className="text-emerald-500" aria-hidden="true" />
-                  {profileUser.location}
+                  {region}
+                </span>
+              )}
+              {radio && (
+                <span className="flex items-center gap-1.5">
+                  <Radio size={14} className="text-ink-3" aria-hidden="true" />
+                  {radio}
                 </span>
               )}
               {level && <span>{level}</span>}
@@ -97,11 +114,11 @@ const ProfileHeader: React.FC<ProfileHeaderProps> = ({
               )}
             </div>
 
-            <div className="flex flex-wrap items-center justify-center sm:justify-start gap-5 mt-3">
+            <div className="mt-3 flex flex-wrap items-center justify-center gap-3 sm:justify-start">
+              <TrustBadges trustLevel={profileUser.trustLevel} restricted={profileUser.restricted} />
               <Stat value={String(postsCount)} label={t('profile_stat_posts')} />
-              <Stat value={String(buildsCount)} label={t('profile_stat_drones')} />
-              <Stat value={rating == null ? '—' : rating.toFixed(1)} label={t('profile_stat_rating')} />
             </div>
+            <ReputationSignals stats={profileUser.stats} />
           </div>
 
           {isOwnProfile && (
@@ -120,6 +137,16 @@ const ProfileHeader: React.FC<ProfileHeaderProps> = ({
             ? t('profile_bio_empty_own')
             : t('profile_bio_empty_other'))}
         </p>
+
+        {disciplines.length > 0 && (
+          <ul aria-label={t('field_disciplines')} className="mt-5 flex flex-wrap items-center justify-center sm:justify-start gap-2">
+            {disciplines.map((id) => (
+              <li key={id} className="px-2.5 py-1 rounded-lg border border-white/10 text-xs font-bold text-ink-2">
+                {t(`discipline_${id}`)}
+              </li>
+            ))}
+          </ul>
+        )}
 
         {interests.length > 0 && (
           <ul className="mt-5 flex flex-wrap items-center justify-center sm:justify-start gap-2">
@@ -164,6 +191,8 @@ const ProfileHeader: React.FC<ProfileHeaderProps> = ({
             ))}
           </div>
         )}
+
+        {footer && <div className="mt-5 flex justify-center sm:justify-start">{footer}</div>}
       </div>
     </div>
   );

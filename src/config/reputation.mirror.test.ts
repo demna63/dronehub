@@ -48,3 +48,25 @@ describe('voteWeight', () => {
     expect(voteWeight(7)).toBe(0.5);
   });
 });
+
+describe('every enum value has a label in both languages', () => {
+  it.each([
+    ['region_', REPUTATION.regions],
+    ['discipline_', REPUTATION.disciplines],
+    ['protocol_', REPUTATION.radioProtocols],
+  ])('%s*', async (prefix, ids) => {
+    const { translations } = await import('../utils/translations');
+    for (const lang of ['ka', 'en'] as const) {
+      const table = translations[lang] as Record<string, string>;
+      for (const id of ids) expect(table[`${prefix}${id}`], `${lang}: ${prefix}${id}`).toBeTruthy();
+    }
+  });
+
+  it('trust levels 0–3', async () => {
+    const { translations } = await import('../utils/translations');
+    for (const lang of ['ka', 'en'] as const) {
+      const table = translations[lang] as Record<string, string>;
+      for (const level of [0, 1, 2, 3]) expect(table[`trust_${level}`]).toBeTruthy();
+    }
+  });
+});

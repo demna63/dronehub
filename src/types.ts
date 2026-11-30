@@ -40,6 +40,28 @@ export interface User {
   experienceLevel?: 'beginner' | 'intermediate' | 'pro' | 'experienced' | ''; 
   droneInterests?: string[];
   socialLinks?: SocialLinks;
+
+  // Pilot reputation — see src/config/reputation.ts
+  /** Coarse area id (REPUTATION.regions); never an address. */
+  region?: string;
+  disciplines?: string[];
+  radio?: { model?: string; protocol?: string };
+  /** Server-only (Cloud Functions). */
+  stats?: ReputationStats;
+  /** Server-only. 0 new · 1 phone-verified (not yet offered) · 2 verified check-ins · 3 moderator. */
+  trustLevel?: number;
+  /** Server-only. Public neutral flag; the reason is moderator-only. */
+  restricted?: boolean;
+}
+
+export interface FlyStats { checkIns?: number; eventsHosted?: number }
+export interface LearnStats { builds?: number; postScoreAvg?: number | null; postScoreCount?: number; acceptedAnswers?: number }
+export interface TradeStats { dealsConfirmed?: number; reviewAvg?: number | null; reviewCount?: number }
+
+export interface ReputationStats {
+  fly?: FlyStats & { last12m?: FlyStats };
+  learn?: LearnStats & { last12m?: LearnStats };
+  trade?: TradeStats & { last12m?: TradeStats };
 }
 
 // =====================

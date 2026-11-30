@@ -9,7 +9,6 @@ import {
   where,
 } from 'firebase/firestore';
 import { auth, db } from '../lib/firebase';
-import { getCallable } from '../lib/firebase/functions';
 
 export type ReportTargetType = 'user' | 'post' | 'listing' | 'review' | 'event';
 export type ReportReason = 'spam' | 'scam' | 'abuse' | 'fake' | 'other';
@@ -69,6 +68,9 @@ export const moderateUser = async (
   action: ModerationAction,
   reason = '',
 ): Promise<{ restricted: boolean; trustLevel: number }> => {
+  // Loaded on use: the report button imports this module on every profile and
+  // listing, and has no business pulling in the Functions client.
+  const { getCallable } = await import('../lib/firebase/functions');
   const call = await getCallable<{ targetUid: string; action: ModerationAction; reason: string }, { restricted: boolean; trustLevel: number }>('moderateUser');
   return (await call({ targetUid, action, reason })).data;
 };

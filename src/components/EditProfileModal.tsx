@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { REPUTATION } from '../config/reputation';
 import { User, SocialLinks } from '../types';
 import { apiService } from '../services/apiService';
 import { prepareAvatarFile, prepareCoverFile } from '../services/storageService';
@@ -54,7 +55,10 @@ const EditProfileModal: React.FC<EditProfileModalProps> = ({
   const { t } = useLanguage();
   const [name, setName] = useState(currentUser.name);
   const [bio, setBio] = useState(currentUser.bio || '');
-  const [location, setLocation] = useState(currentUser.location || '');
+  const [region, setRegion] = useState(currentUser.region || '');
+  const [disciplines, setDisciplines] = useState<string[]>(currentUser.disciplines ?? []);
+  const [radioModel, setRadioModel] = useState(currentUser.radio?.model || '');
+  const [radioProtocol, setRadioProtocol] = useState(currentUser.radio?.protocol || '');
   const [gear, setGear] = useState(currentUser.gear?.join(', ') || '');
   const [avatar, setAvatar] = useState(currentUser.avatar || '');
   const [coverImage, setCoverImage] = useState(currentUser.coverImage || '');
@@ -76,7 +80,10 @@ const EditProfileModal: React.FC<EditProfileModalProps> = ({
     if (!isOpen) return;
     setName(currentUser.name);
     setBio(currentUser.bio || '');
-    setLocation(currentUser.location || '');
+    setRegion(currentUser.region || '');
+    setDisciplines(currentUser.disciplines ?? []);
+    setRadioModel(currentUser.radio?.model || '');
+    setRadioProtocol(currentUser.radio?.protocol || '');
     setGear(currentUser.gear?.join(', ') || '');
     setAvatar(currentUser.avatar || '');
     setCoverImage(currentUser.coverImage || '');
@@ -153,6 +160,12 @@ const EditProfileModal: React.FC<EditProfileModalProps> = ({
     }
   };
 
+  const toggleDiscipline = (id: string) => {
+    setDisciplines((current) => (
+      current.includes(id) ? current.filter((item) => item !== id) : [...current, id]
+    ));
+  };
+
   const toggleInterest = (id: string) => {
     setInterests((current) => (
       current.includes(id) ? current.filter((item) => item !== id) : [...current, id]
@@ -186,7 +199,13 @@ const EditProfileModal: React.FC<EditProfileModalProps> = ({
       const updatePayload = {
         name: name.trim(),
         bio: bio.trim(),
-        location: location.trim(),
+        // Region replaces the free-text location: a fixed list, never an address.
+        region: REPUTATION.regions.includes(region) ? region : '',
+        disciplines: REPUTATION.disciplines.filter((id) => disciplines.includes(id)),
+        radio: {
+          model: radioModel.trim().slice(0, 80),
+          protocol: REPUTATION.radioProtocols.includes(radioProtocol) ? radioProtocol : '',
+        },
         gear: gearArray,
         avatar,
         coverImage,
@@ -305,15 +324,18 @@ const EditProfileModal: React.FC<EditProfileModalProps> = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-2">
-              <label htmlFor="edit-profile-location" className="text-xs font-bold text-ink-3 ml-1">{t('field_location')}</label>
-              <input
-                id="edit-profile-location"
-                type="text"
-                value={location}
-                onChange={(e) => setLocation(e.target.value)}
+              <label htmlFor="edit-profile-region" className="text-xs font-bold text-ink-3 ml-1">{t('field_region')}</label>
+              <select
+                id="edit-profile-region"
+                value={region}
+                onChange={(e) => setRegion(e.target.value)}
                 className={FIELD}
-                placeholder={t('field_location_placeholder')}
-              />
+                aria-describedby="edit-profile-region-hint"
+              >
+                <option value="">{t('region_unset')}</option>
+                {REPUTATION.regions.map((id) => <option key={id} value={id}>{t(`region_${id}`)}</option>)}
+              </select>
+              <p id="edit-profile-region-hint" className="text-xs text-ink-3 ml-1">{t('field_region_hint')}</p>
             </div>
             <div className="space-y-2">
               <label htmlFor="edit-profile-level" className="text-xs font-bold text-ink-3 ml-1">{t('field_level')}</label>
@@ -327,6 +349,57 @@ const EditProfileModal: React.FC<EditProfileModalProps> = ({
                 {EXPERIENCE_LEVELS.map((item) => (
                   <option key={item} value={item}>{t(experienceLevelKey(item))}</option>
                 ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <span className="text-xs font-bold text-ink-3 ml-1">{t('field_disciplines')}</span>
+            <div className="flex flex-wrap gap-2">
+              {REPUTATION.disciplines.map((id) => {
+                const selected = disciplines.includes(id);
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => toggleDiscipline(id)}
+                    className={`px-3 py-1.5 rounded-lg border text-xs font-bold transition-colors ${
+                      selected
+                        ? 'bg-accent-tint border-accent/40 text-accent'
+                        : 'bg-bg border-white/10 text-ink-2 hover:text-white'
+                    }`}
+                  >
+                    {t(`discipline_${id}`)}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <label htmlFor="edit-profile-radio" className="text-xs font-bold text-ink-3 ml-1">{t('field_radio')}</label>
+              <input
+                id="edit-profile-radio"
+                type="text"
+                maxLength={80}
+                value={radioModel}
+                onChange={(e) => setRadioModel(e.target.value)}
+                className={FIELD}
+                placeholder={t('field_radio_placeholder')}
+              />
+            </div>
+            <div className="space-y-2">
+              <label htmlFor="edit-profile-protocol" className="text-xs font-bold text-ink-3 ml-1">{t('field_protocol')}</label>
+              <select
+                id="edit-profile-protocol"
+                value={radioProtocol}
+                onChange={(e) => setRadioProtocol(e.target.value)}
+                className={FIELD}
+              >
+                <option value="">{t('protocol_unset')}</option>
+                {REPUTATION.radioProtocols.map((id) => <option key={id} value={id}>{t(`protocol_${id}`)}</option>)}
               </select>
             </div>
           </div>

@@ -307,7 +307,6 @@ const Navbar: React.FC<NavbarProps> = ({
                     >
                       <div className="mb-1 border-b border-line px-4 py-3">
                         <p className="truncate text-sm font-bold text-ink">{currentUser.name}</p>
-                        <p className="text-xs text-ink-3">{t('nav_reputation', { count: currentUser.reputation || 0 })}</p>
                       </div>
                       <ProfileMenuItem
                         onClick={() => {
