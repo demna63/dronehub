@@ -37,3 +37,7 @@ export const clearEmulator = async (): Promise<void> => {
 
 export const userStats = async (uid: string): Promise<Record<string, Record<string, unknown>>> =>
   ((await adminDb.doc(`users/${uid}`).get()).get('stats') ?? {}) as Record<string, Record<string, unknown>>;
+
+/** stats.{pillar}.last12m of a user, or {} when absent. */
+export const recentOf = async (uid: string, pillar: 'fly' | 'learn' | 'trade'): Promise<Record<string, unknown>> =>
+  ((await userStats(uid))[pillar]?.last12m ?? {}) as Record<string, unknown>;

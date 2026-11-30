@@ -6,7 +6,7 @@
  *   - syncContactGrants — computes the desired state and writes only a diff;
  *   - countReview    — guarded by `counted` on the review, in one transaction.
  */
-const { FieldValue, voteWeight, trustLevelOf, round, statsPatch } = require('./core');
+const { FieldValue, voteWeight, trustLevelOf, round, statsPatch, recordLedger } = require('./core');
 
 /** Deal statuses during which the two parties may see each other's contact. */
 const CONTACT_STATUSES = new Set(['active', 'completed']);
@@ -36,6 +36,7 @@ const completeDeal = (db, dealId) =>
     for (const user of users) {
       if (user.exists) {
         tx.set(user.ref, statsPatch('trade', { dealsConfirmed: FieldValue.increment(1) }), { merge: true });
+        recordLedger(tx, db, 'deal', `${dealId}_${user.id}`, { uid: user.id, pillar: 'trade' });
       }
     }
     return 'counted';
@@ -126,6 +127,7 @@ const countReview = (db, reviewId) =>
     const trade = (subject.get('stats') || {}).trade || {};
     tx.update(reviewRef, { counted: true, countedAt: FieldValue.serverTimestamp(), weight });
     tx.set(subject.ref, statsPatch('trade', nextReviewScore(trade, { rating, weight })), { merge: true });
+    recordLedger(tx, db, 'review', reviewId, { uid: subject.id, pillar: 'trade', weight, rating });
     return 'counted';
   });
 

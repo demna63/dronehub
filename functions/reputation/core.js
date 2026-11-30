@@ -38,4 +38,17 @@ const ledgerRef = (db, kind, sourceId) => db.doc(`reputationLedger/${kind}_${sou
 /** `{ stats: { [pillar]: patch } }` merged into users/{uid}. */
 const statsPatch = (pillar, patch) => ({ stats: { [pillar]: patch } });
 
-module.exports = { CONFIG, FieldValue, voteWeight, trustLevelOf, round, ledgerRef, statsPatch };
+/**
+ * Record a counted action in the ledger, in the caller's transaction. The
+ * ledger is what the daily "last 12 months" recompute reads (recent.js); its
+ * id is deterministic per source, so re-recording overwrites, never duplicates.
+ */
+const recordLedger = (tx, db, kind, sourceId, entry) =>
+  tx.set(ledgerRef(db, kind, sourceId), {
+    kind,
+    sourceId,
+    at: FieldValue.serverTimestamp(),
+    ...entry,
+  });
+
+module.exports = { CONFIG, FieldValue, voteWeight, trustLevelOf, round, ledgerRef, statsPatch, recordLedger };

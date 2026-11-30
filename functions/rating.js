@@ -5,7 +5,7 @@
 const { FieldValue } = require('firebase-admin/firestore');
 const { HttpsError } = require('firebase-functions/v2/https');
 const learn = require('./reputation/learn');
-const { statsPatch } = require('./reputation/core');
+const { statsPatch, recordLedger, ledgerRef } = require('./reputation/core');
 
 // The aggregate on a post is denormalised for read speed, so a client that can
 // write it can also forge it: firestore.rules therefore forbids clients from
@@ -106,6 +106,13 @@ const applyRating = async (db, uid, postId, next) => {
     if (authorSnap && authorSnap.exists && (repNext.counted || (repPrevious && repPrevious.counted))) {
       const learnStats = (authorSnap.get('stats') || {}).learn || {};
       tx.set(authorSnap.ref, statsPatch('learn', learn.nextPostScore(learnStats, repPrevious, repNext)), { merge: true });
+    }
+    // Ledger for the last-12-months window: the latest vote, or nothing.
+    const voteKey = `${postId}_${uid}`;
+    if (repNext.counted && authorSnap && authorSnap.exists) {
+      recordLedger(tx, db, 'vote', voteKey, { uid: authorUid, pillar: 'learn', weight: repNext.weight, mean: repNext.mean });
+    } else if (repPrevious && repPrevious.counted) {
+      tx.delete(ledgerRef(db, 'vote', voteKey));
     }
 
     tx.update(postRef, {

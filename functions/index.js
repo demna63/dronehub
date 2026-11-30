@@ -10,6 +10,8 @@ const learn = require('./reputation/learn');
 const fly = require('./reputation/fly');
 const trade = require('./reputation/trade');
 const moderation = require('./reputation/moderation');
+const recent = require('./reputation/recent');
+const { onSchedule } = require('firebase-functions/v2/scheduler');
 const { TELEMETRY, clampRating, applyRating } = require('./rating');
 
 initializeApp();
@@ -328,6 +330,17 @@ exports.moderateUser = onCall({ region: 'us-central1', cors: true }, (request) =
     reason,
   });
 });
+
+// =============================================================================
+// REPUTATION — last 12 months (functions/reputation/recent.js)
+// =============================================================================
+exports.recomputeRecentReputation = onSchedule(
+  { schedule: 'every day 03:30', timeZone: 'Asia/Tbilisi', region: FIRESTORE_REGION, timeoutSeconds: 540 },
+  async () => {
+    const result = await recent.recomputeRecent(db);
+    console.log('recomputeRecentReputation', result);
+  },
+);
 
 exports.onCommentCreated = onDocumentCreated(commentCountOptions, (event) =>
   adjustCommentCount(event.params.postId, 1));

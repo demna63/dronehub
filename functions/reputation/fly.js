@@ -15,7 +15,7 @@
  * event — so a retried call, or two taps, count once.
  */
 const { HttpsError } = require('firebase-functions/v2/https');
-const { CONFIG, FieldValue, trustLevelOf, statsPatch } = require('./core');
+const { CONFIG, FieldValue, trustLevelOf, statsPatch, recordLedger } = require('./core');
 
 const EARTH_RADIUS_M = 6_371_000;
 
@@ -116,6 +116,7 @@ const checkIn = (db, input) => {
     // so every counted check-in is a different event). Never lowers a level,
     // never touches a moderator-set 3.
     const promote = currentTrust < 2 && checkIns >= CONFIG.trust.level2MinCheckIns;
+    recordLedger(tx, db, 'checkin', `${eventId}_${attendeeUid}`, { uid: attendeeUid, pillar: 'fly' });
     tx.set(attendee.ref, {
       ...statsPatch('fly', { checkIns: FieldValue.increment(1) }),
       ...(promote ? { trustLevel: 2 } : {}),
@@ -126,6 +127,7 @@ const checkIn = (db, input) => {
     if (event.get('hostCounted') !== true && host.exists) {
       tx.update(eventRef, { hostCounted: true, hostCountedAt: FieldValue.serverTimestamp() });
       tx.set(host.ref, statsPatch('fly', { eventsHosted: FieldValue.increment(1) }), { merge: true });
+      recordLedger(tx, db, 'hosted', eventId, { uid: hostUid, pillar: 'fly' });
     }
 
     return { status: 'counted', checkIns, trustLevel: promote ? 2 : currentTrust };

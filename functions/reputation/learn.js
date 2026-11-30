@@ -31,6 +31,7 @@ const countBuild = (db, buildId) =>
 
     tx.create(marker, {
       kind: 'build',
+      pillar: 'learn',
       uid,
       sourceId: buildId,
       at: build.get('createdAt') || FieldValue.serverTimestamp(),
