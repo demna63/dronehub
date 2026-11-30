@@ -15,12 +15,68 @@ service cloud.firestore {
         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isAdmin == true;
     }
 
+    // Moderation rights come only from a custom claim, which only the Admin
+    // SDK can set. Never from a profile field: the client writes those.
+    function isModerator() {
+      return isAuthenticated() && request.auth.token.moderator == true;
+    }
+
+    // ---- Pilot reputation ------------------------------------------------
+    // Enum values mirror src/config/reputation.ts; reputation.mirror.test.ts
+    // fails the build if they drift.
+
+    // Written only by Cloud Functions (Admin SDK bypasses these rules). A
+    // client that could write any of them could fake its own reputation.
+    function serverOwnedProfileFields() {
+      return ['stats', 'trustLevel', 'restricted', 'restrictedReason',
+              'reputation', 'isAdmin', 'role', 'isVerified', 'isBanned'];
+    }
+
+    function regionIds() {
+      return ['tbilisi', 'adjara', 'imereti', 'kakheti', 'kvemo-kartli',
+              'shida-kartli', 'mtskheta-mtianeti', 'samegrelo-zemo-svaneti',
+              'samtskhe-javakheti', 'guria', 'racha-lechkhumi-kvemo-svaneti',
+              'outside-georgia'];
+    }
+
+    function disciplineIds() {
+      return ['freestyle', 'cinewhoop', 'long-range', 'racing', 'fixed-wing', 'ardupilot-inav'];
+    }
+
+    function radioProtocolIds() {
+      return ['elrs', 'crossfire', 'tracer', 'ghost', 'frsky', 'flysky', 'dji', 'other'];
+    }
+
+    // A restricted account may not create listings, events or reviews. A
+    // missing profile is not restricted: the profile is written on first
+    // sign-in, and a race there must not lock the user out of everything.
+    function isRestricted() {
+      let path = /databases/$(database)/documents/users/$(request.auth.uid);
+      return exists(path) && get(path).data.get('restricted', false) == true;
+    }
+
     function allowedProfileFields() {
       return [
         'name', 'bio', 'avatar', 'location', 'gear', 'savedPosts',
         'experienceLevel', 'droneInterests', 'socialLinks', 'droneSetup',
-        'favoriteSpot', 'coverImage', 'banner', 'updatedAt'
+        'favoriteSpot', 'coverImage', 'banner', 'updatedAt',
+        'region', 'disciplines', 'radio'
       ];
+    }
+
+    // `region` is a coarse area, never an address: a fixed list, not free text.
+    function profileReputationFieldsOk() {
+      let d = request.resource.data;
+      return (!('region' in d) || d.region == '' || d.region in regionIds())
+        && (!('disciplines' in d)
+            || (d.disciplines is list && d.disciplines.size() <= 6
+                && d.disciplines.hasOnly(disciplineIds())))
+        && (!('radio' in d)
+            || (d.radio is map
+                && d.radio.keys().hasOnly(['model', 'protocol'])
+                && (!('model' in d.radio) || (d.radio.model is string && d.radio.model.size() <= 80))
+                && (!('protocol' in d.radio) || d.radio.protocol == '' || d.radio.protocol in radioProtocolIds())))
+        && withinSize('bio', 1000);
     }
 
     // `role` used to accept 'moderator' here, so any account could create its
@@ -30,11 +86,18 @@ service cloud.firestore {
     function isValidProfileCreate() {
       return request.resource.data.isAdmin == false
         && request.resource.data.role == 'pilot'
-        && request.resource.data.reputation == 0;
+        && request.resource.data.reputation == 0
+        && !request.resource.data.keys().hasAny(['stats', 'trustLevel', 'restricted', 'restrictedReason'])
+        && profileReputationFieldsOk();
     }
 
+    // The allowlist already excludes every server-owned field; the explicit
+    // hasAny keeps that true even if someone later widens the allowlist.
     function isValidProfileUpdate() {
-      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(allowedProfileFields());
+      let changed = request.resource.data.diff(resource.data).affectedKeys();
+      return changed.hasOnly(allowedProfileFields())
+        && !changed.hasAny(serverOwnedProfileFields())
+        && profileReputationFieldsOk();
     }
 
     // Client-side length caps are enforced by code an attacker is not running.
@@ -133,6 +196,28 @@ service cloud.firestore {
       match /savedPosts/{postId} {
         allow read, write: if isOwner(userId);
       }
+
+      // Phone / Telegram. Never public: the owner, and anyone the server has
+      // granted access because the two share an active or completed deal.
+      match /private/{docId} {
+        allow get: if isOwner(userId)
+          || (docId == 'contact'
+              && isAuthenticated()
+              && exists(/databases/$(database)/documents/users/$(userId)/contactGrants/$(request.auth.uid)));
+        allow list: if false;
+        allow create, update: if isOwner(userId)
+          && docId == 'contact'
+          && request.resource.data.keys().hasOnly(['phone', 'telegram', 'updatedAt'])
+          && withinSize('phone', 32)
+          && withinSize('telegram', 64);
+        allow delete: if isOwner(userId);
+      }
+
+      // Written only by onDealWritten (Admin SDK). The id is the viewer's uid.
+      match /contactGrants/{viewerId} {
+        allow read: if isOwner(userId) || isOwner(viewerId);
+        allow write: if false;
+      }
     }
 
     match /posts/{postId} {
@@ -159,6 +244,7 @@ service cloud.firestore {
       allow create: if isAuthenticated()
         && request.resource.data.authorId == request.auth.uid
         && !request.resource.data.keys().hasAny(['en', 'languages'])
+        && !(request.resource.data.get('category', '') == 'marketplace' && isRestricted())
         && withinSize('title', 300)
         && withinSize('content', 20000)
         && request.resource.data.telemetryScore == 50
@@ -323,6 +409,152 @@ service cloud.firestore {
     match /meetRooms/{roomId} {
       allow read: if true;
       allow write: if isAdmin();
+    }
+
+    // ---- FLY: group flights -------------------------------------------------
+    // Check-ins (`checkedIn`, `checkInMethod`, `confirmedBy`, `counted`) are
+    // written only by the checkInToEvent / confirmAttendance callables, which
+    // verify the time window and distance server-side. The client writes its
+    // RSVP status and nothing else.
+    match /events/{eventId} {
+      allow read: if true;
+      allow create: if isAuthenticated()
+        && !isRestricted()
+        && request.resource.data.hostUid == request.auth.uid
+        && request.resource.data.keys().hasOnly(
+             ['hostUid', 'title', 'description', 'spotId', 'startsAt', 'durationMin', 'status', 'createdAt'])
+        && request.resource.data.title is string
+        && request.resource.data.title.size() > 0
+        && request.resource.data.title.size() <= 120
+        && withinSize('description', 2000)
+        && request.resource.data.spotId is string
+        && exists(/databases/$(database)/documents/spots/$(request.resource.data.spotId))
+        && request.resource.data.startsAt is timestamp
+        && request.resource.data.startsAt > request.time
+        && request.resource.data.durationMin is int
+        && request.resource.data.durationMin >= 15
+        && request.resource.data.durationMin <= 720
+        && request.resource.data.status == 'scheduled';
+      // The host edits the text, or cancels. Time and place are fixed once
+      // people have RSVP'd: moving them would let a host re-aim check-ins.
+      allow update: if isOwnerEdit('hostUid', ['title', 'description', 'status', 'updatedAt'])
+        && request.resource.data.status in ['scheduled', 'cancelled']
+        && request.resource.data.title is string
+        && request.resource.data.title.size() > 0
+        && request.resource.data.title.size() <= 120
+        && withinSize('description', 2000);
+      allow delete: if false;
+
+      match /rsvps/{uid} {
+        allow read: if true;
+        allow create: if isOwner(uid)
+          && get(/databases/$(database)/documents/events/$(eventId)).data.status == 'scheduled'
+          && request.resource.data.keys().hasOnly(['status', 'createdAt', 'updatedAt'])
+          && request.resource.data.status in ['going', 'maybe', 'declined'];
+        allow update: if isOwner(uid)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])
+          && request.resource.data.status in ['going', 'maybe', 'declined'];
+        allow delete: if false;
+      }
+    }
+
+    // ---- TRADE: deals and reviews ---------------------------------------
+    // A buyer opens a deal on a listing; the seller accepts it (contact is
+    // exchanged from then on); each side confirms completion. `counted` and
+    // the final `completed` status are written only by onDealWritten.
+    function dealFieldsUnchanged() {
+      let d = request.resource.data;
+      return d.listingId == resource.data.listingId
+        && d.buyerUid == resource.data.buyerUid
+        && d.sellerUid == resource.data.sellerUid
+        && d.participants == resource.data.participants;
+    }
+
+    match /deals/{dealId} {
+      allow get: if isAuthenticated() && request.auth.uid in resource.data.participants;
+      allow list: if isAuthenticated() && request.auth.uid in resource.data.participants;
+      allow create: if isAuthenticated()
+        && request.resource.data.keys().hasOnly(
+             ['listingId', 'buyerUid', 'sellerUid', 'participants', 'status', 'confirmedBy', 'createdAt', 'updatedAt'])
+        && request.resource.data.buyerUid == request.auth.uid
+        && request.resource.data.sellerUid != request.auth.uid
+        && request.resource.data.participants == [request.auth.uid, request.resource.data.sellerUid]
+        && get(/databases/$(database)/documents/posts/$(request.resource.data.listingId)).data.authorId
+             == request.resource.data.sellerUid
+        && get(/databases/$(database)/documents/posts/$(request.resource.data.listingId)).data.category
+             == 'marketplace'
+        && request.resource.data.status == 'requested'
+        && request.resource.data.confirmedBy == {'buyer': false, 'seller': false};
+      allow update: if isAuthenticated()
+        && request.auth.uid in resource.data.participants
+        && dealFieldsUnchanged()
+        && (
+          // seller accepts or declines a request
+          (request.auth.uid == resource.data.sellerUid
+            && resource.data.status == 'requested'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])
+            && request.resource.data.status in ['active', 'cancelled'])
+          // either side withdraws before completion
+          || (resource.data.status in ['requested', 'active']
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])
+            && request.resource.data.status == 'cancelled')
+          // each side confirms its own half, once, on an active deal
+          || (resource.data.status == 'active'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['confirmedBy', 'updatedAt'])
+            && request.resource.data.confirmedBy.keys().hasOnly(['buyer', 'seller'])
+            && (request.auth.uid == resource.data.buyerUid
+                  ? (request.resource.data.confirmedBy.buyer == true
+                     && request.resource.data.confirmedBy.seller == resource.data.confirmedBy.seller)
+                  : (request.resource.data.confirmedBy.seller == true
+                     && request.resource.data.confirmedBy.buyer == resource.data.confirmedBy.buyer)))
+        );
+      allow delete: if false;
+    }
+
+    // One review per side per deal: the id IS `${dealId}_${authorUid}`, so a
+    // second review is a write to an existing document, which create refuses.
+    match /reviews/{reviewId} {
+      allow read: if true;
+      allow create: if isAuthenticated()
+        && !isRestricted()
+        && request.resource.data.keys().hasOnly(
+             ['dealId', 'authorUid', 'subjectUid', 'rating', 'text', 'createdAt'])
+        && request.resource.data.authorUid == request.auth.uid
+        && reviewId == request.resource.data.dealId + '_' + request.auth.uid
+        && request.resource.data.subjectUid != request.auth.uid
+        && request.resource.data.rating is int
+        && request.resource.data.rating >= 1
+        && request.resource.data.rating <= 5
+        && withinSize('text', 1000)
+        && reviewDealOk(request.resource.data.dealId, request.resource.data.subjectUid);
+      allow update, delete: if false;
+    }
+
+    // Both sides confirmed, the reviewer is one of them, the subject the other.
+    function reviewDealOk(dealId, subjectUid) {
+      let deal = get(/databases/$(database)/documents/deals/$(dealId)).data;
+      return deal.confirmedBy.buyer == true
+        && deal.confirmedBy.seller == true
+        && request.auth.uid in deal.participants
+        && subjectUid in deal.participants;
+    }
+
+    match /reports/{reportId} {
+      allow create: if isAuthenticated()
+        && request.resource.data.keys().hasOnly(
+             ['reporterUid', 'targetType', 'targetId', 'reason', 'text', 'status', 'createdAt'])
+        && request.resource.data.reporterUid == request.auth.uid
+        && request.resource.data.targetType in ['user', 'post', 'listing', 'review', 'event']
+        && request.resource.data.targetId is string
+        && request.resource.data.targetId.size() > 0
+        && request.resource.data.targetId.size() <= 200
+        && request.resource.data.reason in ['spam', 'scam', 'abuse', 'fake', 'other']
+        && withinSize('text', 1000)
+        && request.resource.data.status == 'open';
+      allow read: if isModerator();
+      allow update: if isModerator()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'resolvedBy', 'resolvedAt']);
+      allow delete: if false;
     }
 
     // News feed for the "dronehub news" Android app (DroneHub + Intel Brief tabs).
