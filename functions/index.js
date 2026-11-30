@@ -12,6 +12,7 @@ const trade = require('./reputation/trade');
 const moderation = require('./reputation/moderation');
 const recent = require('./reputation/recent');
 const phone = require('./reputation/phone');
+const rsvp = require('./fly/rsvp');
 const { getAuth } = require('firebase-admin/auth');
 const { onSchedule } = require('firebase-functions/v2/scheduler');
 const { TELEMETRY, clampRating, applyRating } = require('./rating');
@@ -294,6 +295,16 @@ exports.checkInToEvent = onCall({ region: 'us-central1', cors: true }, (request)
 });
 
 /** The organiser confirms that a pilot attended. */
+// RSVP with capacity and waitlist (functions/fly/rsvp.js). The client never
+// writes rsvps/*: the transaction is what keeps `going` ≤ capacity.
+exports.rsvpToEvent = onCall({ region: 'us-central1', cors: true }, (request) => {
+  const uid = request.auth && request.auth.uid;
+  if (!uid) throw new HttpsError('unauthenticated', 'Sign in to RSVP.');
+  const { eventId, going } = request.data || {};
+  if (typeof going !== 'boolean') throw new HttpsError('invalid-argument', 'going must be a boolean.');
+  return rsvp.setRsvp(db, { eventId: assertEventId(eventId), uid, going });
+});
+
 exports.confirmAttendance = onCall({ region: 'us-central1', cors: true }, (request) => {
   const uid = request.auth && request.auth.uid;
   if (!uid) throw new HttpsError('unauthenticated', 'Sign in to confirm attendance.');
