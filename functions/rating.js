@@ -5,7 +5,7 @@
 const { FieldValue } = require('firebase-admin/firestore');
 const { HttpsError } = require('firebase-functions/v2/https');
 const learn = require('./reputation/learn');
-const { statsPatch, recordLedger, ledgerRef } = require('./reputation/core');
+const { statsPatch, recordLedger, ledgerRef, isExcluded } = require('./reputation/core');
 
 // The aggregate on a post is denormalised for read speed, so a client that can
 // write it can also forge it: firestore.rules therefore forbids clients from
@@ -103,7 +103,10 @@ const applyRating = async (db, uid, postId, next) => {
       updatedAt: FieldValue.serverTimestamp(),
     });
 
-    if (authorSnap && authorSnap.exists && (repNext.counted || (repPrevious && repPrevious.counted))) {
+    // An excluded author (the news bot) never gets stats — not even by
+    // subtracting a vote counted before it was excluded.
+    if (authorSnap && authorSnap.exists && !isExcluded(authorUid)
+        && (repNext.counted || (repPrevious && repPrevious.counted))) {
       const learnStats = (authorSnap.get('stats') || {}).learn || {};
       tx.set(authorSnap.ref, statsPatch('learn', learn.nextPostScore(learnStats, repPrevious, repNext)), { merge: true });
     }

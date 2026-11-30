@@ -1251,6 +1251,7 @@ export const translations = {
     'protocol_flysky': 'FlySky',
     'protocol_dji': 'DJI',
     'protocol_other': 'სხვა',
+    'profile_automated_account': 'ავტომატური ანგარიში',
   },
   
   en: {
@@ -2483,5 +2484,6 @@ export const translations = {
     'protocol_flysky': 'FlySky',
     'protocol_dji': 'DJI',
     'protocol_other': 'Other',
+    'profile_automated_account': 'Automated account',
   }
 };

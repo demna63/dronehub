@@ -8,7 +8,7 @@
  * activity has all aged out drops back to zero.
  */
 const { Timestamp } = require('firebase-admin/firestore');
-const { CONFIG, FieldValue } = require('./core');
+const { CONFIG, FieldValue, isExcluded } = require('./core');
 
 const META_DOC = 'reputationMeta/recent';
 const DAY_MS = 86_400_000;
@@ -29,7 +29,7 @@ const aggregate = (entries) => {
     return acc.get(uid);
   };
   for (const e of entries) {
-    if (typeof e.uid !== 'string' || !e.uid) continue;
+    if (typeof e.uid !== 'string' || !e.uid || isExcluded(e.uid)) continue;
     const r = get(e.uid);
     switch (e.kind) {
       case 'checkin': r.fly.checkIns += 1; break;
@@ -76,7 +76,9 @@ const recomputeRecent = async (db, nowMs = Date.now()) => {
 
   const meta = await db.doc(META_DOC).get();
   const previous = new Set(meta.exists ? meta.get('uids') || [] : []);
-  const uids = [...new Set([...recent.keys(), ...previous])];
+  // An excluded account (the news bot) is never written, not even as zeros:
+  // the backfill removes its stats entirely.
+  const uids = [...new Set([...recent.keys(), ...previous])].filter((uid) => !isExcluded(uid));
 
   let updated = 0;
   let zeroed = 0;

@@ -11,6 +11,8 @@ export type DisciplineId = (typeof raw.disciplines)[number];
 export type RadioProtocolId = (typeof raw.radioProtocols)[number];
 
 export const REPUTATION = {
+  /** Non-pilot accounts (the news-agent bot): never earn reputation, show no signals. */
+  excludedUids: raw.excludedUids as readonly string[],
   /** Weight of one rating or review by an account at a given trust level. */
   voteWeightByTrustLevel: raw.voteWeightByTrustLevel as Readonly<Record<`${TrustLevel}`, number>>,
   checkIn: raw.checkIn,
@@ -21,6 +23,9 @@ export const REPUTATION = {
   disciplines: raw.disciplines as readonly string[],
   radioProtocols: raw.radioProtocols as readonly string[],
 } as const;
+
+export const isReputationExcluded = (uid: string | null | undefined): boolean =>
+  Boolean(uid) && REPUTATION.excludedUids.includes(uid as string);
 
 export const TRUST_LEVELS: readonly TrustLevel[] = [0, 1, 2, 3];
 
