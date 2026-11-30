@@ -35,11 +35,11 @@
         }
       },
       {
-        "regex": "^/(?:admin|chat|map|marketplace|regulations|saved|search|market|(?:meet|wiki)(?:/[^/]+)?|(?:vlogs|blogs|tools)(?:/.*)?|(?:c|category|u)/[^/]+|market/category/[^/]+)$",
+        "regex": "^/(?:admin|chat|deals|map|moderation|marketplace|regulations|saved|search|market|(?:meet|wiki|events)(?:/[^/]+)?|(?:vlogs|blogs|tools)(?:/.*)?|(?:c|category|u)/[^/]+|market/category/[^/]+)$",
         "destination": "/app-shell.html"
       },
       {
-        "regex": "^/en(?:/(?:admin|chat|map|marketplace|regulations|saved|search|market|(?:meet|wiki)(?:/[^/]+)?|(?:vlogs|blogs|tools)(?:/.*)?|(?:c|category|u)/[^/]+|market/category/[^/]+))?$",
+        "regex": "^/en(?:/(?:admin|chat|deals|map|moderation|marketplace|regulations|saved|search|market|(?:meet|wiki|events)(?:/[^/]+)?|(?:vlogs|blogs|tools)(?:/.*)?|(?:c|category|u)/[^/]+|market/category/[^/]+))?$",
         "destination": "/app-shell-en.html"
       }
     ],
@@ -181,5 +181,14 @@
         ]
       }
     ]
+  },
+  "emulators": {
+    "firestore": {
+      "port": 8080
+    },
+    "ui": {
+      "enabled": false
+    },
+    "singleProjectMode": true
   }
 }

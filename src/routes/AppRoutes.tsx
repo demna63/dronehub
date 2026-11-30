@@ -53,6 +53,10 @@ const VlogSection = lazyWithRetry(() => import('../components/VlogSection'));
 const MeetSection = lazyWithRetry(() => import('../components/MeetSection'));
 const MeetRoom = lazyWithRetry(() => import('../components/MeetRoom'));
 const NotFound = lazyWithRetry(() => import('../components/NotFound'));
+const EventsPage = lazyWithRetry(() => import('../components/events/EventsPage'));
+const EventPage = lazyWithRetry(() => import('../components/events/EventPage'));
+const DealsPage = lazyWithRetry(() => import('../components/deals/DealsPage'));
+const ModerationPage = lazyWithRetry(() => import('../components/moderation/ModerationPage'));
 
 const CreatePostModal = lazyWithRetry(() => import('../components/CreatePostModal'));
 const CreateMarketItemModal = lazyWithRetry(() => import('../components/CreateMarketItemModal'));
@@ -204,6 +208,10 @@ const AppRoutes: React.FC<AppRoutesProps> = ({
           <Route path="/chat" element={authPending ? <RouteFallback /> : currentUser ? <GlobalChat currentUser={currentUser} onUserClick={(id) => navigate(`/u/${id}`)} onLoginClick={onLoginRequest} /> : <Navigate to="/" replace />} />
           <Route path="/meet" element={<OnRouteMount run={fetchMeetRooms}><MeetSection rooms={meetRooms} user={currentUser} onOpenRoom={(id) => navigate(`/meet/${id}`)} onLoginClick={onLoginRequest} /></OnRouteMount>} />
           <Route path="/meet/:roomId" element={<OnRouteMount run={fetchMeetRooms}><MeetRoomPage rooms={meetRooms} user={currentUser} onLoginRequest={onLoginRequest} /></OnRouteMount>} />
+          <Route path="/events" element={<EventsPage currentUser={currentUser} onLoginRequest={onLoginRequest} />} />
+          <Route path="/events/:eventId" element={<EventPage currentUser={currentUser} onLoginRequest={onLoginRequest} />} />
+          <Route path="/deals" element={<DealsPage currentUser={currentUser} authPending={authPending} onLoginRequest={onLoginRequest} />} />
+          <Route path="/moderation" element={<ModerationPage currentUser={currentUser} authPending={authPending} />} />
           <Route path="/admin" element={authPending ? <RouteFallback /> : <AdminDashboard currentUser={currentUser} posts={posts} />} />
           <Route path="*" element={<NotFound />} />
         </Routes>

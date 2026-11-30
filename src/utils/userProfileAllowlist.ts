@@ -14,6 +14,9 @@ const ALLOWED_PROFILE_FIELDS = [
   'favoriteSpot',
   'coverImage',
   'banner',
+  'region',
+  'disciplines',
+  'radio',
 ] as const;
 
 export type AllowedProfileField = (typeof ALLOWED_PROFILE_FIELDS)[number];

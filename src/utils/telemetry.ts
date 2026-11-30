@@ -6,7 +6,7 @@
  * `ratePost` Cloud Function, which owns the persisted `telemetryScore` that
  * ranking reads. Functions is CommonJS and deploys separately, so it cannot
  * import this module — it mirrors these constants deliberately. If you change a
- * constant here, change it there too (functions/index.js, TELEMETRY block).
+ * constant here, change it there too (functions/rating.js, TELEMETRY block).
  */
 
 import type { PostRatings } from '../types';

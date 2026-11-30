@@ -1,0 +1,6 @@
+{
+  "//": "Type-checked in the emulator workflow, where functions/node_modules is installed. Excluded from the root tsconfig so `npm run build` does not need it.",
+  "extends": "../../tsconfig.json",
+  "include": ["./**/*.ts"],
+  "exclude": []
+}

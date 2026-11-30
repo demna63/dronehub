@@ -307,7 +307,6 @@ const Navbar: React.FC<NavbarProps> = ({
                     >
                       <div className="mb-1 border-b border-line px-4 py-3">
                         <p className="truncate text-sm font-bold text-ink">{currentUser.name}</p>
-                        <p className="text-xs text-ink-3">{t('nav_reputation', { count: currentUser.reputation || 0 })}</p>
                       </div>
                       <ProfileMenuItem
                         onClick={() => {
@@ -397,6 +396,9 @@ const Navbar: React.FC<NavbarProps> = ({
               <MobileNavTile to="/saved" onClick={closeMenu} active={isActive('/saved')} tKey="route_saved" />
             )}
             {currentUser && (
+              <MobileNavTile to="/deals" onClick={closeMenu} active={isActive('/deals')} tKey="nav_deals" />
+            )}
+            {currentUser && (
               <MobileNavTile to={`/u/${currentUser.id}`} onClick={closeMenu} active={isActive(`/u/${currentUser.id}`)} tKey="nav_profile" />
             )}
             {currentUser && (
@@ -406,6 +408,7 @@ const Navbar: React.FC<NavbarProps> = ({
 
           <h2 className="px-0.5 pt-2.5 text-xs font-bold text-ink-3">{t('side_community')}</h2>
           <MobileMenuRow to="/chat" onClick={closeMenu}>{t('side_chat')}</MobileMenuRow>
+          <MobileMenuRow to="/events" onClick={closeMenu}>{t('nav_events')}</MobileMenuRow>
           <MobileMenuRow to="/meet" onClick={closeMenu}>{t('nav_meet')}</MobileMenuRow>
           <button
             type="button"

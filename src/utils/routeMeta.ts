@@ -59,6 +59,8 @@ const ROUTE_TITLE_KEYS: Readonly<Record<string, string>> = {
   wiki: 'route_regulations',
   marketplace: 'route_market',
   market: 'route_market',
+  events: 'route_events',
+  deals: 'nav_deals',
   community: 'route_community',
   tools: 'route_tools',
   search: 'route_search',
@@ -83,6 +85,7 @@ const TOOL_TITLE_KEYS: Readonly<Record<string, string>> = {
 const ROUTE_DESC_KEYS: Readonly<Record<string, string>> = {
   '': 'meta_desc_default',
   market: 'meta_desc_market',
+  events: 'meta_desc_events',
   marketplace: 'meta_desc_market',
   tools: 'meta_desc_tools',
   map: 'meta_desc_map',

@@ -21,6 +21,7 @@ vi.mock('firebase/firestore', () => ({
   orderBy: () => ({}),
   getDocs: (...args: unknown[]) => getDocs(...args),
 }));
+vi.mock('./moderation/ReportButton', () => ({ default: () => null }));
 vi.mock('./EditProfileModal', () => ({
   default: ({ isOpen }: { isOpen: boolean }) => (isOpen ? <div role="dialog">editor</div> : null),
 }));

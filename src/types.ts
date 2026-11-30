@@ -40,6 +40,28 @@ export interface User {
   experienceLevel?: 'beginner' | 'intermediate' | 'pro' | 'experienced' | ''; 
   droneInterests?: string[];
   socialLinks?: SocialLinks;
+
+  // Pilot reputation — see src/config/reputation.ts
+  /** Coarse area id (REPUTATION.regions); never an address. */
+  region?: string;
+  disciplines?: string[];
+  radio?: { model?: string; protocol?: string };
+  /** Server-only (Cloud Functions). */
+  stats?: ReputationStats;
+  /** Server-only. 0 new · 1 phone-verified (not yet offered) · 2 verified check-ins · 3 moderator. */
+  trustLevel?: number;
+  /** Server-only. Public neutral flag; the reason is moderator-only. */
+  restricted?: boolean;
+}
+
+export interface FlyStats { checkIns?: number; eventsHosted?: number }
+export interface LearnStats { builds?: number; postScoreAvg?: number | null; postScoreCount?: number; acceptedAnswers?: number }
+export interface TradeStats { dealsConfirmed?: number; reviewAvg?: number | null; reviewCount?: number }
+
+export interface ReputationStats {
+  fly?: FlyStats & { last12m?: FlyStats };
+  learn?: LearnStats & { last12m?: LearnStats };
+  trade?: TradeStats & { last12m?: TradeStats };
 }
 
 // =====================
@@ -450,4 +472,68 @@ export interface FlightWeather {
   /** `HH:MM:SS` — today's sunset, or tomorrow's sunrise once the sun is down. */
   sunTime: string;
   isNight: boolean;
+}
+// =====================
+// 12. ჯგუფური ფრენები (FLY — events)
+// =====================
+export type EventStatus = 'scheduled' | 'cancelled';
+export type RsvpStatus = 'going' | 'maybe' | 'declined';
+
+export interface FlightEvent {
+  id: string;
+  hostUid: string;
+  title: string;
+  description?: string;
+  spotId: string;
+  startsAt: TimestampLike;
+  durationMin: number;
+  status: EventStatus;
+  createdAt?: TimestampLike;
+  /** Server-set once someone else's attendance is verified. */
+  hostCounted?: boolean;
+}
+
+export interface EventRsvp {
+  /** The pilot's uid (the document id). */
+  uid: string;
+  status: RsvpStatus;
+  /** Server-only: set by the checkInToEvent / confirmAttendance callables. */
+  checkedIn?: boolean;
+  checkInMethod?: 'geo' | 'host';
+  confirmedBy?: string;
+}
+
+// =====================
+// 13. ვაჭრობა (TRADE — deals, reviews)
+// =====================
+export type DealStatus = 'requested' | 'active' | 'completed' | 'cancelled';
+
+export interface Deal {
+  /** `${listingId}_${buyerUid}` — one deal per buyer per listing. */
+  id: string;
+  listingId: string;
+  buyerUid: string;
+  sellerUid: string;
+  participants: [string, string];
+  status: DealStatus;
+  confirmedBy: { buyer: boolean; seller: boolean };
+  /** Server-only. */
+  counted?: boolean;
+  createdAt?: TimestampLike;
+  updatedAt?: TimestampLike;
+}
+
+export interface Review {
+  dealId: string;
+  authorUid: string;
+  subjectUid: string;
+  rating: number;
+  body: string;
+  createdAt?: TimestampLike;
+}
+
+/** users/{uid}/private/contact — never public. */
+export interface PrivateContact {
+  phone?: string;
+  telegram?: string;
 }

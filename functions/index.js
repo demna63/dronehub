@@ -1,11 +1,18 @@
 // runtime: Node.js 22
 const { onCall, onRequest, HttpsError } = require('firebase-functions/v2/https');
-const { onDocumentCreated, onDocumentDeleted } = require('firebase-functions/v2/firestore');
+const { onDocumentCreated, onDocumentDeleted, onDocumentWritten } = require('firebase-functions/v2/firestore');
 const { defineSecret } = require('firebase-functions/params');
 const { GoogleGenAI } = require('@google/genai');
 const { initializeApp } = require('firebase-admin/app');
 const { getFirestore, FieldValue } = require('firebase-admin/firestore');
 const { POST_ID, renderPostShell, templateHost, parsePostPath, shellPath } = require('./postMeta');
+const learn = require('./reputation/learn');
+const fly = require('./reputation/fly');
+const trade = require('./reputation/trade');
+const moderation = require('./reputation/moderation');
+const recent = require('./reputation/recent');
+const { onSchedule } = require('firebase-functions/v2/scheduler');
+const { TELEMETRY, clampRating, applyRating } = require('./rating');
 
 initializeApp();
 const db = getFirestore();
@@ -170,42 +177,8 @@ exports.geminiProxy = onCall(
 );
 
 // =============================================================================
-// TELEMETRY — post ratings (UTILITY / SKILL / VISION)
+// TELEMETRY — post ratings (UTILITY / SKILL / VISION); logic in rating.js
 // =============================================================================
-//
-// The aggregate on a post is denormalised for read speed, so a client that can
-// write it can also forge it: firestore.rules therefore forbids clients from
-// touching `telemetry`, `telemetryScore` and the votes subcollection, and every
-// rating goes through this callable instead. It runs with admin credentials,
-// so it bypasses those rules by design.
-//
-// The individual vote documents are the source of truth; the sums on the post
-// are a cache that can always be rebuilt from them.
-//
-// These constants mirror src/utils/telemetry.ts. That module cannot be imported
-// here (ESM/TS source, deployed separately), so the two are kept in sync by
-// hand — change one, change the other.
-const TELEMETRY = {
-  AXES: ['utility', 'skill', 'vision'],
-  MIN: 0,
-  MAX: 100,
-  PRIOR_MEAN: 50,
-  PRIOR_WEIGHT: 5,
-};
-
-const clampRating = (value) =>
-  Math.min(TELEMETRY.MAX, Math.max(TELEMETRY.MIN, Math.round(Number(value) || 0)));
-
-/** Bayesian average shrunk toward the neutral prior. Mirrors telemetryScore(). */
-const computeTelemetryScore = ({ utility, skill, vision, count }) => {
-  if (!count) return TELEMETRY.PRIOR_MEAN;
-  const observedMean = (utility + skill + vision) / (3 * count);
-  return Math.round(
-    (TELEMETRY.PRIOR_WEIGHT * TELEMETRY.PRIOR_MEAN + count * observedMean) /
-      (TELEMETRY.PRIOR_WEIGHT + count),
-  );
-};
-
 /**
  * Record (or replace) one user's rating of one post.
  *
@@ -235,54 +208,7 @@ exports.ratePostV2 = onCall({ region: 'us-central1', cors: true }, async (reques
     vision: clampRating(vision),
   };
 
-  const postRef = db.collection('posts').doc(postId);
-  const voteRef = postRef.collection('votes').doc(uid);
-
-  const aggregate = await db.runTransaction(async (tx) => {
-    const [postSnap, voteSnap] = await Promise.all([tx.get(postRef), tx.get(voteRef)]);
-    if (!postSnap.exists) {
-      throw new HttpsError('not-found', 'That post no longer exists.');
-    }
-
-    const previous = voteSnap.exists ? voteSnap.data() : null;
-    const current = postSnap.get('telemetry') || {};
-
-    // Everything below is coerced through Number(...) || 0 because the documents
-    // predating this function are a different shape: posts may carry a
-    // `telemetry` map without `count`, and vote docs from the old one-click UI
-    // hold {category, value} with no per-axis fields at all. An undefined
-    // reaching the arithmetic yields NaN, and Firestore rejects NaN — which
-    // surfaced as a bare `internal` error with no clue as to the cause.
-    const currentCount = Number(current.count) || 0;
-    const updated = { count: currentCount + (previous ? 0 : 1) };
-    for (const axis of TELEMETRY.AXES) {
-      const before = previous ? clampRating(previous[axis]) : 0;
-      const delta = next[axis] - before;
-      updated[axis] = Math.max(0, (Number(current[axis]) || 0) + delta);
-    }
-
-    // Firestore also rejects an explicit `undefined`. Legacy vote docs are not
-    // guaranteed to have createdAt, so fall back rather than passing it through.
-    const createdAt = (previous && previous.createdAt)
-      ? previous.createdAt
-      : FieldValue.serverTimestamp();
-
-    tx.set(voteRef, {
-      userId: uid,
-      ...next,
-      createdAt,
-      updatedAt: FieldValue.serverTimestamp(),
-    });
-
-    tx.update(postRef, {
-      telemetry: updated,
-      telemetryScore: computeTelemetryScore(updated),
-    });
-
-    return updated;
-  });
-
-  return { telemetry: aggregate, telemetryScore: computeTelemetryScore(aggregate) };
+  return applyRating(db, uid, postId, next);
 });
 
 /**
@@ -329,6 +255,92 @@ const adjustCommentCount = async (postId, delta) => {
     throw error;
   }
 };
+
+// =============================================================================
+// REPUTATION — LEARN (functions/reputation/learn.js holds the logic and tests)
+// =============================================================================
+const buildOptions = { document: 'droneBuilds/{buildId}', region: FIRESTORE_REGION };
+
+exports.onBuildCreated = onDocumentCreated(buildOptions, (event) =>
+  learn.countBuild(db, event.params.buildId));
+
+exports.onBuildDeleted = onDocumentDeleted(buildOptions, (event) =>
+  learn.uncountBuild(db, event.params.buildId));
+
+// =============================================================================
+// REPUTATION — FLY (functions/reputation/fly.js)
+// =============================================================================
+const assertEventId = (value) => {
+  if (typeof value !== 'string' || !value || value.length > 200 || value.includes('/')) {
+    throw new HttpsError('invalid-argument', 'A valid eventId is required.');
+  }
+  return value;
+};
+
+/** A pilot checks in at the event's spot, inside the event's time window. */
+exports.checkInToEvent = onCall({ region: 'us-central1', cors: true }, (request) => {
+  const uid = request.auth && request.auth.uid;
+  if (!uid) throw new HttpsError('unauthenticated', 'Sign in to check in.');
+  const { eventId, lat, lng } = request.data || {};
+  return fly.checkIn(db, {
+    eventId: assertEventId(eventId),
+    attendeeUid: uid,
+    callerUid: uid,
+    method: 'geo',
+    position: { lat: Number(lat), lng: Number(lng) },
+  });
+});
+
+/** The organiser confirms that a pilot attended. */
+exports.confirmAttendance = onCall({ region: 'us-central1', cors: true }, (request) => {
+  const uid = request.auth && request.auth.uid;
+  if (!uid) throw new HttpsError('unauthenticated', 'Sign in to confirm attendance.');
+  const { eventId, attendeeUid } = request.data || {};
+  if (typeof attendeeUid !== 'string' || !attendeeUid || attendeeUid.length > 128 || attendeeUid.includes('/')) {
+    throw new HttpsError('invalid-argument', 'A valid attendeeUid is required.');
+  }
+  return fly.checkIn(db, { eventId: assertEventId(eventId), attendeeUid, callerUid: uid, method: 'host' });
+});
+
+// =============================================================================
+// REPUTATION — TRADE (functions/reputation/trade.js)
+// =============================================================================
+// Re-fires on its own completion write; both steps are idempotent, so the
+// second run is a no-op and the chain ends there.
+exports.onDealWritten = onDocumentWritten({ document: 'deals/{dealId}', region: FIRESTORE_REGION }, (event) => {
+  if (!event.data || !event.data.after.exists) return null;
+  return trade.onDealWritten(db, event.params.dealId);
+});
+
+exports.onReviewCreated = onDocumentCreated({ document: 'reviews/{reviewId}', region: FIRESTORE_REGION }, (event) =>
+  trade.countReview(db, event.params.reviewId));
+
+// =============================================================================
+// MODERATION (functions/reputation/moderation.js)
+// =============================================================================
+exports.moderateUser = onCall({ region: 'us-central1', cors: true }, (request) => {
+  const uid = request.auth && request.auth.uid;
+  if (!uid) throw new HttpsError('unauthenticated', 'Sign in.');
+  const { action, targetUid, reason } = request.data || {};
+  return moderation.moderate(db, {
+    callerUid: uid,
+    callerIsModerator: request.auth.token.moderator === true,
+    action,
+    targetUid,
+    reason,
+  });
+});
+
+// =============================================================================
+// REPUTATION — last 12 months (functions/reputation/recent.js)
+// =============================================================================
+exports.recomputeRecentReputation = onSchedule(
+  { schedule: 'every day 03:30', timeZone: 'Asia/Tbilisi', region: FIRESTORE_REGION, timeoutSeconds: 540 },
+  async () => {
+    const result = await recent.recomputeRecent(db);
+    console.log('recomputeRecentReputation', result);
+  },
+);
 
 exports.onCommentCreated = onDocumentCreated(commentCountOptions, (event) =>
   adjustCommentCount(event.params.postId, 1));

@@ -14,7 +14,7 @@ import { Plus, Check, X, Save, Camera, Loader2 } from 'lucide-react';
 import EditProfileModal from './EditProfileModal';
 import Modal from './Modal';
 import { useLanguage } from '../contexts/useLanguage';
-import { profileAverageStars } from '../utils/profileRating';
+import ReportButton from './moderation/ReportButton';
 import { shouldOpenProfileEditor } from '../utils/profileSettings';
 import { DRONE_STATUS_KEY } from '../constants/profile';
 
@@ -29,6 +29,7 @@ interface ProfilePageProps {
 const ProfilePage: React.FC<ProfilePageProps> = ({ 
   currentUser, 
   onToggleSave,
+  onLoginClick,
   authPending = false,
 }) => {
   const { t } = useLanguage();
@@ -233,8 +234,14 @@ const ProfilePage: React.FC<ProfilePageProps> = ({
         isOwnProfile={Boolean(isOwnProfile)}
         onEditProfile={() => setIsEditProfileOpen(true)}
         postsCount={userPosts.length}
-        buildsCount={userBuilds.length}
-        rating={profileAverageStars(userPosts)}
+        footer={!isOwnProfile ? (
+          <ReportButton
+            currentUser={currentUser ?? null}
+            targetType="user"
+            targetId={profileUser.id}
+            onLoginClick={onLoginClick ?? (() => {})}
+          />
+        ) : undefined}
       />
 
       {userBuilds.length > 0 && (

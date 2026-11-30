@@ -1,8 +1,7 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { Post, User } from '../types';
 import {
   MapPin,
-  Phone,
   User as UserIcon,
   Tag,
   Calendar,
@@ -16,6 +15,8 @@ import {
 import type { LucideIcon } from 'lucide-react';
 import { useLanguage } from '../contexts/useLanguage';
 import { PostTime } from './PostTime';
+import DealRequestPanel from './deals/DealRequestPanel';
+import ReportButton from './moderation/ReportButton';
 
 interface SpecRowProps {
   label: string;
@@ -51,7 +52,6 @@ const MarketItemView: React.FC<MarketItemViewProps> = ({
   item, currentUser, onLoginClick, onToggleSave, isSaved 
 }) => {
   const { t } = useLanguage();
-  const [showPhone, setShowPhone] = useState(false);
 
   return (
     <div className="max-w-7xl mx-auto duration-500">
@@ -150,21 +150,10 @@ const MarketItemView: React.FC<MarketItemViewProps> = ({
 
             {/* Buttons */}
             <div className="space-y-3">
-               <button 
-                 onClick={() => {
-                   if (!currentUser) {
-                     onLoginClick();
-                     return;
-                   }
-                   setShowPhone(!showPhone);
-                 }}
-                 className={`w-full py-3.5 rounded-[10px] font-bold text-sm flex items-center justify-center gap-2 transition-all ${
-                   showPhone ? 'bg-surface-2 text-white' : 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg '
-                 }`}
-               >
-                 <Phone size={18} />
-                 {showPhone ? (item.phone || t('phone_unknown')) : t('phone_show')}
-               </button>
+               <DealRequestPanel item={item} currentUser={currentUser} onLoginClick={onLoginClick} />
+               {currentUser?.id !== item.authorId && (
+                 <ReportButton currentUser={currentUser} targetType="listing" targetId={item.id} onLoginClick={onLoginClick} />
+               )}
 
                <button 
                  onClick={onLoginClick}

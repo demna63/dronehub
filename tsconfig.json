@@ -27,10 +27,12 @@
     "strict": true,
     "noImplicitAny": true,
     "strictNullChecks": true,
-    "strictFunctionTypes": true
+    "strictFunctionTypes": true,
+    "resolveJsonModule": true
   },
   "exclude": [
     "src/**/*.test.ts",
-    "functions"
+    "functions",
+    "tests/emulator"
   ]
 }
