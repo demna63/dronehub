@@ -40,6 +40,7 @@ describe('users: server-owned reputation fields', () => {
     ['trustLevel', 3],
     ['restricted', false],
     ['restrictedReason', ''],
+    ['phoneVerified', true],
   ])('the owner cannot write %s', async (field, value) => {
     const db = as('alice');
     const write = field === 'stats.learn (dotted)'

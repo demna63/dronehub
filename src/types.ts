@@ -50,6 +50,8 @@ export interface User {
   stats?: ReputationStats;
   /** Server-only. 0 new · 1 phone-verified (not yet offered) · 2 verified check-ins · 3 moderator. */
   trustLevel?: number;
+  /** Server-written by confirmPhoneVerification; the number itself stays in Firebase Auth. */
+  phoneVerified?: boolean;
   /** Server-only. Public neutral flag; the reason is moderator-only. */
   restricted?: boolean;
 }

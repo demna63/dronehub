@@ -11,6 +11,8 @@ const fly = require('./reputation/fly');
 const trade = require('./reputation/trade');
 const moderation = require('./reputation/moderation');
 const recent = require('./reputation/recent');
+const phone = require('./reputation/phone');
+const { getAuth } = require('firebase-admin/auth');
 const { onSchedule } = require('firebase-functions/v2/scheduler');
 const { TELEMETRY, clampRating, applyRating } = require('./rating');
 
@@ -314,6 +316,15 @@ exports.onDealWritten = onDocumentWritten({ document: 'deals/{dealId}', region: 
 
 exports.onReviewCreated = onDocumentCreated({ document: 'reviews/{reviewId}', region: FIRESTORE_REGION }, (event) =>
   trade.countReview(db, event.params.reviewId));
+
+// =============================================================================
+// TRUST LEVEL 1 — verified phone (functions/reputation/phone.js)
+// =============================================================================
+exports.confirmPhoneVerification = onCall({ region: 'us-central1', cors: true }, (request) => {
+  const uid = request.auth && request.auth.uid;
+  if (!uid) throw new HttpsError('unauthenticated', 'Sign in.');
+  return phone.confirmPhoneVerification(db, getAuth(), uid);
+});
 
 // =============================================================================
 // MODERATION (functions/reputation/moderation.js)

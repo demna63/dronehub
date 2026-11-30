@@ -29,7 +29,8 @@ service cloud.firestore {
     // client that could write any of them could fake its own reputation.
     function serverOwnedProfileFields() {
       return ['stats', 'trustLevel', 'restricted', 'restrictedReason',
-              'reputation', 'isAdmin', 'role', 'isVerified', 'isBanned'];
+              'reputation', 'isAdmin', 'role', 'isVerified', 'isBanned',
+              'phoneVerified', 'phoneVerifiedAt'];
     }
 
     function regionIds() {
@@ -87,7 +88,7 @@ service cloud.firestore {
       return request.resource.data.isAdmin == false
         && request.resource.data.role == 'pilot'
         && request.resource.data.reputation == 0
-        && !request.resource.data.keys().hasAny(['stats', 'trustLevel', 'restricted', 'restrictedReason'])
+        && !request.resource.data.keys().hasAny(['stats', 'trustLevel', 'restricted', 'restrictedReason', 'phoneVerified', 'phoneVerifiedAt'])
         && profileReputationFieldsOk();
     }
 

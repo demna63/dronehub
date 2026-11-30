@@ -41,3 +41,19 @@ export const userStats = async (uid: string): Promise<Record<string, Record<stri
 /** stats.{pillar}.last12m of a user, or {} when absent. */
 export const recentOf = async (uid: string, pillar: 'fly' | 'learn' | 'trade'): Promise<Record<string, unknown>> =>
   ((await userStats(uid))[pillar]?.last12m ?? {}) as Record<string, unknown>;
+
+/** Admin Auth against the Auth emulator (FIREBASE_AUTH_EMULATOR_HOST, set by emulators:exec). */
+export const adminAuth = (() => {
+  const { getAuth } = requireFromFunctions('firebase-admin/auth');
+  return getAuth();
+})() as {
+  createUser: (props: { uid: string; phoneNumber?: string }) => Promise<unknown>;
+  getUser: (uid: string) => Promise<{ phoneNumber?: string }>;
+};
+
+export const clearAuthEmulator = async (): Promise<void> => {
+  const host = process.env.FIREBASE_AUTH_EMULATOR_HOST;
+  if (!host) throw new Error('FIREBASE_AUTH_EMULATOR_HOST is not set');
+  const res = await fetch(`http://${host}/emulator/v1/projects/${PROJECT_ID}/accounts`, { method: 'DELETE' });
+  if (!res.ok) throw new Error(`auth emulator clear failed: ${res.status}`);
+};
