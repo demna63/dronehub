@@ -1,5 +1,5 @@
 import React from 'react';
-import { Bookmark, MessageSquare, Scale, Shield, UserCircle, Users } from 'lucide-react';
+import { Bookmark, CalendarDays, MessageSquare, Scale, Shield, UserCircle, Users } from 'lucide-react';
 import { User } from '../types';
 import { useLanguage } from '../contexts/useLanguage';
 import { isUserAdmin } from '../utils/authUtils';
@@ -57,6 +57,7 @@ const Sidebar: React.FC<SidebarProps> = ({ currentUser, authPending = false, aut
 
       <SidebarNavSection title={t('side_community')}>
         <SidebarNavItem to="/chat" icon={MessageSquare} label={t('side_chat')} />
+        <SidebarNavItem to="/events" icon={CalendarDays} label={t('nav_events')} />
         <SidebarNavItem to="/meet" icon={Users} label={t('nav_meet')} />
       </SidebarNavSection>
 

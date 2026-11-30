@@ -7,6 +7,7 @@ const { initializeApp } = require('firebase-admin/app');
 const { getFirestore, FieldValue } = require('firebase-admin/firestore');
 const { POST_ID, renderPostShell, templateHost, parsePostPath, shellPath } = require('./postMeta');
 const learn = require('./reputation/learn');
+const fly = require('./reputation/fly');
 const { TELEMETRY, clampRating, applyRating } = require('./rating');
 
 initializeApp();
@@ -261,6 +262,41 @@ exports.onBuildCreated = onDocumentCreated(buildOptions, (event) =>
 
 exports.onBuildDeleted = onDocumentDeleted(buildOptions, (event) =>
   learn.uncountBuild(db, event.params.buildId));
+
+// =============================================================================
+// REPUTATION — FLY (functions/reputation/fly.js)
+// =============================================================================
+const assertEventId = (value) => {
+  if (typeof value !== 'string' || !value || value.length > 200 || value.includes('/')) {
+    throw new HttpsError('invalid-argument', 'A valid eventId is required.');
+  }
+  return value;
+};
+
+/** A pilot checks in at the event's spot, inside the event's time window. */
+exports.checkInToEvent = onCall({ region: 'us-central1', cors: true }, (request) => {
+  const uid = request.auth && request.auth.uid;
+  if (!uid) throw new HttpsError('unauthenticated', 'Sign in to check in.');
+  const { eventId, lat, lng } = request.data || {};
+  return fly.checkIn(db, {
+    eventId: assertEventId(eventId),
+    attendeeUid: uid,
+    callerUid: uid,
+    method: 'geo',
+    position: { lat: Number(lat), lng: Number(lng) },
+  });
+});
+
+/** The organiser confirms that a pilot attended. */
+exports.confirmAttendance = onCall({ region: 'us-central1', cors: true }, (request) => {
+  const uid = request.auth && request.auth.uid;
+  if (!uid) throw new HttpsError('unauthenticated', 'Sign in to confirm attendance.');
+  const { eventId, attendeeUid } = request.data || {};
+  if (typeof attendeeUid !== 'string' || !attendeeUid || attendeeUid.length > 128 || attendeeUid.includes('/')) {
+    throw new HttpsError('invalid-argument', 'A valid attendeeUid is required.');
+  }
+  return fly.checkIn(db, { eventId: assertEventId(eventId), attendeeUid, callerUid: uid, method: 'host' });
+});
 
 exports.onCommentCreated = onDocumentCreated(commentCountOptions, (event) =>
   adjustCommentCount(event.params.postId, 1));

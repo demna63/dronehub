@@ -22,6 +22,7 @@ const staticPages = [
   { url: '/tools/zone-check', changefreq: 'monthly', priority: 0.7 },
   { url: '/tools/converter', changefreq: 'monthly', priority: 0.7 },
   { url: '/map', changefreq: 'weekly', priority: 0.8 },
+  { url: '/events', changefreq: 'daily', priority: 0.6 },
   { url: '/regulations', changefreq: 'monthly', priority: 0.7 },
 ];
 

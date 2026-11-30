@@ -451,3 +451,32 @@ export interface FlightWeather {
   sunTime: string;
   isNight: boolean;
 }
+// =====================
+// 12. ჯგუფური ფრენები (FLY — events)
+// =====================
+export type EventStatus = 'scheduled' | 'cancelled';
+export type RsvpStatus = 'going' | 'maybe' | 'declined';
+
+export interface FlightEvent {
+  id: string;
+  hostUid: string;
+  title: string;
+  description?: string;
+  spotId: string;
+  startsAt: TimestampLike;
+  durationMin: number;
+  status: EventStatus;
+  createdAt?: TimestampLike;
+  /** Server-set once someone else's attendance is verified. */
+  hostCounted?: boolean;
+}
+
+export interface EventRsvp {
+  /** The pilot's uid (the document id). */
+  uid: string;
+  status: RsvpStatus;
+  /** Server-only: set by the checkInToEvent / confirmAttendance callables. */
+  checkedIn?: boolean;
+  checkInMethod?: 'geo' | 'host';
+  confirmedBy?: string;
+}
