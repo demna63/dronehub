@@ -23,9 +23,13 @@ service cloud.firestore {
       ];
     }
 
+    // `role` used to accept 'moderator' here, so any account could create its
+    // profile as a moderator. Nothing trusted the field yet; reputation code
+    // would have. Moderation rights come from the `moderator` custom claim,
+    // which only the Admin SDK can set — never from a field the client writes.
     function isValidProfileCreate() {
       return request.resource.data.isAdmin == false
-        && request.resource.data.role in ['pilot', 'user', 'moderator']
+        && request.resource.data.role == 'pilot'
         && request.resource.data.reputation == 0;
     }
 
