@@ -139,7 +139,7 @@ describe('restricted accounts', () => {
       },
     });
     await assertFails(as('bad').doc('reviews/d1_bad').set({
-      dealId: 'd1', authorUid: 'bad', subjectUid: 'good', rating: 1, text: '',
+      dealId: 'd1', authorUid: 'bad', subjectUid: 'good', rating: 1, body: '',
     }));
   });
 });
@@ -253,7 +253,7 @@ describe('reviews', () => {
     status: 'active', confirmedBy,
   });
   const review = (author: string, subject: string, extra: Record<string, unknown> = {}) => ({
-    dealId: 'd1', authorUid: author, subjectUid: subject, rating: 5, text: 'smooth', ...extra,
+    dealId: 'd1', authorUid: author, subjectUid: subject, rating: 5, body: 'smooth', ...extra,
   });
 
   beforeEach(async () => {
@@ -300,7 +300,7 @@ describe('reviews', () => {
 // =============================================================================
 describe('reports', () => {
   const report = (uid: string) => ({
-    reporterUid: uid, targetType: 'listing', targetId: 'l1', reason: 'scam', text: '', status: 'open',
+    reporterUid: uid, targetType: 'listing', targetId: 'l1', reason: 'scam', details: '', status: 'open',
   });
 
   it('a user files a report; only a moderator reads or resolves it', async () => {
