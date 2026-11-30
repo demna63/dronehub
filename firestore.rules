@@ -553,6 +553,18 @@ service cloud.firestore {
         && subjectUid in deal.participants;
     }
 
+    // Why an account is restricted, and every moderation action. Written only
+    // by the moderateUser callable; users/{uid} carries just the neutral flag.
+    match /moderation/{uid} {
+      allow read: if isModerator();
+      allow write: if false;
+    }
+
+    match /moderationLog/{entryId} {
+      allow read: if isModerator();
+      allow write: if false;
+    }
+
     match /reports/{reportId} {
       allow create: if isAuthenticated()
         && request.resource.data.keys().hasOnly(

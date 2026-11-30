@@ -1,8 +1,9 @@
 import React from 'react';
-import { Bookmark, CalendarDays, Handshake, MessageSquare, Scale, Shield, UserCircle, Users } from 'lucide-react';
+import { Bookmark, CalendarDays, Flag, Handshake, MessageSquare, Scale, Shield, UserCircle, Users } from 'lucide-react';
 import { User } from '../types';
 import { useLanguage } from '../contexts/useLanguage';
 import { isUserAdmin } from '../utils/authUtils';
+import { useIsModerator } from '../hooks/useIsModerator';
 import { useCategoryCounts } from '../hooks/useCategoryCounts';
 import SidebarNavSection, { SidebarNavItem } from './SidebarNavSection';
 import EcosystemLinksNav from './EcosystemLinksNav';
@@ -28,6 +29,7 @@ const CATEGORY_IDS = SIDEBAR_CATEGORIES.map((category) => category.id);
 const Sidebar: React.FC<SidebarProps> = ({ currentUser, authPending = false, authHint = false }) => {
   const { t } = useLanguage();
   const counts = useCategoryCounts(CATEGORY_IDS);
+  const isModerator = useIsModerator(currentUser?.id);
 
   return (
     <nav aria-label={t('landmark_navigation')} className="flex flex-col gap-6">
@@ -71,9 +73,10 @@ const Sidebar: React.FC<SidebarProps> = ({ currentUser, authPending = false, aut
         <EcosystemLinksNav currentSiteId="main" />
       </SidebarNavSection>
 
-      {isUserAdmin(currentUser) && (
+      {(isUserAdmin(currentUser) || isModerator) && (
         <SidebarNavSection title={t('side_admin')}>
-          <SidebarNavItem to="/admin" icon={Shield} label={t('side_admin_dashboard')} />
+          {isUserAdmin(currentUser) && <SidebarNavItem to="/admin" icon={Shield} label={t('side_admin_dashboard')} />}
+          {isModerator && <SidebarNavItem to="/moderation" icon={Flag} label={t('moderation_title')} />}
         </SidebarNavSection>
       )}
     </nav>

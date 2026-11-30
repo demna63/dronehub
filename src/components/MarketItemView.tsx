@@ -16,6 +16,7 @@ import type { LucideIcon } from 'lucide-react';
 import { useLanguage } from '../contexts/useLanguage';
 import { PostTime } from './PostTime';
 import DealRequestPanel from './deals/DealRequestPanel';
+import ReportButton from './moderation/ReportButton';
 
 interface SpecRowProps {
   label: string;
@@ -150,6 +151,9 @@ const MarketItemView: React.FC<MarketItemViewProps> = ({
             {/* Buttons */}
             <div className="space-y-3">
                <DealRequestPanel item={item} currentUser={currentUser} onLoginClick={onLoginClick} />
+               {currentUser?.id !== item.authorId && (
+                 <ReportButton currentUser={currentUser} targetType="listing" targetId={item.id} onLoginClick={onLoginClick} />
+               )}
 
                <button 
                  onClick={onLoginClick}

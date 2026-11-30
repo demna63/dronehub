@@ -343,6 +343,18 @@ describe('reports', () => {
     await assertSucceeds(moderator('mod').doc('reports/r1').update({ status: 'resolved', resolvedBy: 'mod' }));
   });
 
+  it('the restriction reason and the moderation log are moderator-only', async () => {
+    await seed(env, {
+      'moderation/bob': { restricted: true, reason: 'spam' },
+      'moderationLog/l1': { targetUid: 'bob', action: 'restrict' },
+    });
+    await assertFails(as('alice').doc('moderation/bob').get());
+    await assertFails(as('bob').doc('moderation/bob').get());
+    await assertFails(as('alice').doc('moderationLog/l1').get());
+    await assertSucceeds(moderator('mod').doc('moderation/bob').get());
+    await assertFails(moderator('mod').doc('moderation/bob').set({ restricted: false }));
+  });
+
   it('a profile field cannot stand in for the moderator claim', async () => {
     await seed(env, { 'users/alice': profile('alice', { role: 'moderator' }), 'reports/r1': report('bob') });
     await assertFails(as('alice').doc('reports/r1').get());
