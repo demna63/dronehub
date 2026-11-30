@@ -1,6 +1,6 @@
 // runtime: Node.js 22
 const { onCall, onRequest, HttpsError } = require('firebase-functions/v2/https');
-const { onDocumentCreated, onDocumentDeleted } = require('firebase-functions/v2/firestore');
+const { onDocumentCreated, onDocumentDeleted, onDocumentWritten } = require('firebase-functions/v2/firestore');
 const { defineSecret } = require('firebase-functions/params');
 const { GoogleGenAI } = require('@google/genai');
 const { initializeApp } = require('firebase-admin/app');
@@ -8,6 +8,7 @@ const { getFirestore, FieldValue } = require('firebase-admin/firestore');
 const { POST_ID, renderPostShell, templateHost, parsePostPath, shellPath } = require('./postMeta');
 const learn = require('./reputation/learn');
 const fly = require('./reputation/fly');
+const trade = require('./reputation/trade');
 const { TELEMETRY, clampRating, applyRating } = require('./rating');
 
 initializeApp();
@@ -297,6 +298,19 @@ exports.confirmAttendance = onCall({ region: 'us-central1', cors: true }, (reque
   }
   return fly.checkIn(db, { eventId: assertEventId(eventId), attendeeUid, callerUid: uid, method: 'host' });
 });
+
+// =============================================================================
+// REPUTATION — TRADE (functions/reputation/trade.js)
+// =============================================================================
+// Re-fires on its own completion write; both steps are idempotent, so the
+// second run is a no-op and the chain ends there.
+exports.onDealWritten = onDocumentWritten({ document: 'deals/{dealId}', region: FIRESTORE_REGION }, (event) => {
+  if (!event.data || !event.data.after.exists) return null;
+  return trade.onDealWritten(db, event.params.dealId);
+});
+
+exports.onReviewCreated = onDocumentCreated({ document: 'reviews/{reviewId}', region: FIRESTORE_REGION }, (event) =>
+  trade.countReview(db, event.params.reviewId));
 
 exports.onCommentCreated = onDocumentCreated(commentCountOptions, (event) =>
   adjustCommentCount(event.params.postId, 1));

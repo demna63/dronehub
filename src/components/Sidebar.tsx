@@ -1,5 +1,5 @@
 import React from 'react';
-import { Bookmark, CalendarDays, MessageSquare, Scale, Shield, UserCircle, Users } from 'lucide-react';
+import { Bookmark, CalendarDays, Handshake, MessageSquare, Scale, Shield, UserCircle, Users } from 'lucide-react';
 import { User } from '../types';
 import { useLanguage } from '../contexts/useLanguage';
 import { isUserAdmin } from '../utils/authUtils';
@@ -32,10 +32,12 @@ const Sidebar: React.FC<SidebarProps> = ({ currentUser, authPending = false, aut
   return (
     <nav aria-label={t('landmark_navigation')} className="flex flex-col gap-6">
       {/* Same height as the section below, so categories do not jump when it appears. */}
-      {authPending && authHint && <div aria-hidden="true" className="h-[102px]" />}
+      {/* Heading + three 38px rows with 2px gaps. */}
+      {authPending && authHint && <div aria-hidden="true" className="h-[142px]" />}
       {currentUser && (
         <SidebarNavSection title={t('side_my_space')}>
           <SidebarNavItem to="/saved" icon={Bookmark} label={t('route_saved')} />
+          <SidebarNavItem to="/deals" icon={Handshake} label={t('nav_deals')} />
           <SidebarNavItem to={`/u/${currentUser.id}`} icon={UserCircle} label={t('nav_profile')} />
         </SidebarNavSection>
       )}

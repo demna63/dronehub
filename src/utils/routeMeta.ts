@@ -60,6 +60,7 @@ const ROUTE_TITLE_KEYS: Readonly<Record<string, string>> = {
   marketplace: 'route_market',
   market: 'route_market',
   events: 'route_events',
+  deals: 'nav_deals',
   community: 'route_community',
   tools: 'route_tools',
   search: 'route_search',

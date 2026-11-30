@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { 
   Upload, Loader2, Tag, MapPin, 
   DollarSign, Package, Phone,
@@ -7,6 +7,7 @@ import {
 import { useToast } from '../contexts/useToast';
 import Modal from './Modal';
 import { apiService } from '../services/apiService';
+import { getContact, saveMyContact } from '../services/dealsService';
 import { compressImageFile } from '../services/storageService';
 import type { ProcessedImage } from '../services/storageService';
 import type { User } from '../types';
@@ -47,6 +48,18 @@ const CreateMarketItemModal: React.FC<CreateMarketItemModalProps> = ({ onClose, 
   const [brand, setBrand] = useState('');
   const [location, setLocation] = useState('');
   const [phone, setPhone] = useState('');
+  const [telegram, setTelegram] = useState('');
+
+  // Prefill from the seller's private contact, so it is entered once.
+  useEffect(() => {
+    let cancelled = false;
+    getContact(currentUser.id).then((contact) => {
+      if (cancelled || !contact) return;
+      setPhone((current) => current || contact.phone || '');
+      setTelegram((current) => current || contact.telegram || '');
+    });
+    return () => { cancelled = true; };
+  }, [currentUser.id]);
   const [description, setDescription] = useState('');
   const [imageFile, setImageFile] = useState<ProcessedImage | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
@@ -68,7 +81,9 @@ const CreateMarketItemModal: React.FC<CreateMarketItemModalProps> = ({ onClose, 
 
     setLoading(true);
     try {
-      // ვაგზავნით ყველა ახალ ველს
+      // The number goes to the seller's private contact, not onto the public
+      // listing: buyers see it only after the seller accepts their request.
+      await saveMyContact(currentUser.id, { phone, telegram });
       await apiService.addMarketItem({
         title,
         price: parseFloat(price),
@@ -76,7 +91,6 @@ const CreateMarketItemModal: React.FC<CreateMarketItemModalProps> = ({ onClose, 
         condition,
         brand,
         location,
-        phone,
         content: description,
         image: imageFile,
         author: currentUser
@@ -259,12 +273,28 @@ const CreateMarketItemModal: React.FC<CreateMarketItemModalProps> = ({ onClose, 
                      id="market-phone"
                      required 
                      type="tel" 
+                     maxLength={32}
                      value={phone} 
                      onChange={(e) => setPhone(e.target.value)} 
                      placeholder="5XX XX XX XX" 
+                     aria-describedby="market-contact-private"
                      className="w-full bg-bg border border-white/10 rounded-[10px] pl-9 pr-4 py-3 text-sm text-white focus:border-emerald-500 outline-none font-mono" 
                    />
                  </div>
+               </div>
+               <div className="space-y-1">
+                 <label htmlFor="market-telegram" className="text-xs font-bold text-ink-3 ml-1">{t('field_telegram')}</label>
+                 <input
+                   id="market-telegram"
+                   type="text"
+                   value={telegram}
+                   maxLength={64}
+                   onChange={(e) => setTelegram(e.target.value)}
+                   placeholder={t('field_telegram_placeholder')}
+                   aria-describedby="market-contact-private"
+                   className="w-full bg-bg border border-white/10 rounded-[10px] px-4 py-3 text-sm text-white focus:border-emerald-500 outline-none"
+                 />
+                 <p id="market-contact-private" className="text-xs text-ink-3 ml-1">{t('market_contact_private_hint')}</p>
                </div>
 
                {/* Description */}

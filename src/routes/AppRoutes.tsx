@@ -55,6 +55,7 @@ const MeetRoom = lazyWithRetry(() => import('../components/MeetRoom'));
 const NotFound = lazyWithRetry(() => import('../components/NotFound'));
 const EventsPage = lazyWithRetry(() => import('../components/events/EventsPage'));
 const EventPage = lazyWithRetry(() => import('../components/events/EventPage'));
+const DealsPage = lazyWithRetry(() => import('../components/deals/DealsPage'));
 
 const CreatePostModal = lazyWithRetry(() => import('../components/CreatePostModal'));
 const CreateMarketItemModal = lazyWithRetry(() => import('../components/CreateMarketItemModal'));
@@ -208,6 +209,7 @@ const AppRoutes: React.FC<AppRoutesProps> = ({
           <Route path="/meet/:roomId" element={<OnRouteMount run={fetchMeetRooms}><MeetRoomPage rooms={meetRooms} user={currentUser} onLoginRequest={onLoginRequest} /></OnRouteMount>} />
           <Route path="/events" element={<EventsPage currentUser={currentUser} onLoginRequest={onLoginRequest} />} />
           <Route path="/events/:eventId" element={<EventPage currentUser={currentUser} onLoginRequest={onLoginRequest} />} />
+          <Route path="/deals" element={<DealsPage currentUser={currentUser} authPending={authPending} onLoginRequest={onLoginRequest} />} />
           <Route path="/admin" element={authPending ? <RouteFallback /> : <AdminDashboard currentUser={currentUser} posts={posts} />} />
           <Route path="*" element={<NotFound />} />
         </Routes>

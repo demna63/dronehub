@@ -397,6 +397,9 @@ const Navbar: React.FC<NavbarProps> = ({
               <MobileNavTile to="/saved" onClick={closeMenu} active={isActive('/saved')} tKey="route_saved" />
             )}
             {currentUser && (
+              <MobileNavTile to="/deals" onClick={closeMenu} active={isActive('/deals')} tKey="nav_deals" />
+            )}
+            {currentUser && (
               <MobileNavTile to={`/u/${currentUser.id}`} onClick={closeMenu} active={isActive(`/u/${currentUser.id}`)} tKey="nav_profile" />
             )}
             {currentUser && (

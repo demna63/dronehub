@@ -244,6 +244,9 @@ service cloud.firestore {
       allow create: if isAuthenticated()
         && request.resource.data.authorId == request.auth.uid
         && !request.resource.data.keys().hasAny(['en', 'languages'])
+        // A seller's phone is private (users/{uid}/private/contact) and shown
+        // only to a buyer with an active deal — never on the public listing.
+        && !('phone' in request.resource.data)
         && !(request.resource.data.get('category', '') == 'marketplace' && isRestricted())
         && withinSize('title', 300)
         && withinSize('content', 20000)
@@ -477,6 +480,9 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(
              ['listingId', 'buyerUid', 'sellerUid', 'participants', 'status', 'confirmedBy', 'createdAt', 'updatedAt'])
         && request.resource.data.buyerUid == request.auth.uid
+        // One deal per buyer per listing: the id is fixed, so a second open
+        // deal is a write to an existing document, which create refuses.
+        && dealId == request.resource.data.listingId + '_' + request.auth.uid
         && request.resource.data.sellerUid != request.auth.uid
         && request.resource.data.participants == [request.auth.uid, request.resource.data.sellerUid]
         && get(/databases/$(database)/documents/posts/$(request.resource.data.listingId)).data.authorId
@@ -494,10 +500,18 @@ service cloud.firestore {
             && resource.data.status == 'requested'
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])
             && request.resource.data.status in ['active', 'cancelled'])
-          // either side withdraws before completion
+          // either side withdraws before completion — not once both have
+          // confirmed (the server is about to count it)
           || (resource.data.status in ['requested', 'active']
+            && !(resource.data.confirmedBy.buyer == true && resource.data.confirmedBy.seller == true)
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])
             && request.resource.data.status == 'cancelled')
+          // the buyer asks again after a cancellation; confirmations start over
+          || (request.auth.uid == resource.data.buyerUid
+            && resource.data.status == 'cancelled'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'confirmedBy', 'updatedAt'])
+            && request.resource.data.status == 'requested'
+            && request.resource.data.confirmedBy == {'buyer': false, 'seller': false})
           // each side confirms its own half, once, on an active deal
           || (resource.data.status == 'active'
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['confirmedBy', 'updatedAt'])

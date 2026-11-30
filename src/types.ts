@@ -480,3 +480,38 @@ export interface EventRsvp {
   checkInMethod?: 'geo' | 'host';
   confirmedBy?: string;
 }
+
+// =====================
+// 13. ვაჭრობა (TRADE — deals, reviews)
+// =====================
+export type DealStatus = 'requested' | 'active' | 'completed' | 'cancelled';
+
+export interface Deal {
+  /** `${listingId}_${buyerUid}` — one deal per buyer per listing. */
+  id: string;
+  listingId: string;
+  buyerUid: string;
+  sellerUid: string;
+  participants: [string, string];
+  status: DealStatus;
+  confirmedBy: { buyer: boolean; seller: boolean };
+  /** Server-only. */
+  counted?: boolean;
+  createdAt?: TimestampLike;
+  updatedAt?: TimestampLike;
+}
+
+export interface Review {
+  dealId: string;
+  authorUid: string;
+  subjectUid: string;
+  rating: number;
+  body: string;
+  createdAt?: TimestampLike;
+}
+
+/** users/{uid}/private/contact — never public. */
+export interface PrivateContact {
+  phone?: string;
+  telegram?: string;
+}

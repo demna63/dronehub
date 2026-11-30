@@ -257,7 +257,6 @@ try {
     condition: string;
     brand: string;
     location: string;
-    phone: string;
     content: string;
     image: File | ProcessedImage | null;
     /** Only these three fields are persisted; the rest of `User` is not stored on a listing. */
@@ -277,7 +276,8 @@ try {
         condition: data.condition,
         brand: data.brand,
         location: data.location,
-        phone: data.phone,
+        // No `phone`: a seller's number lives in users/{uid}/private/contact
+        // and reaches a buyer only through an accepted deal (firestore.rules).
         image: imageUrl,
         ...(uploaded && uploaded.width > 0 && uploaded.height > 0
           ? { imageWidth: uploaded.width, imageHeight: uploaded.height }

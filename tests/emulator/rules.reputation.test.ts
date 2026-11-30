@@ -122,6 +122,10 @@ describe('restricted accounts', () => {
     await assertSucceeds(as('good').collection('posts').add(listing('good')));
   });
 
+  it('nobody puts a phone number on a public listing', async () => {
+    await assertFails(as('good').collection('posts').add({ ...listing('good'), phone: '+995555000000' }));
+  });
+
   it('can still write an ordinary post', async () => {
     await assertSucceeds(as('bad').collection('posts').add({ ...listing('bad'), category: 'fpv' }));
   });
@@ -200,7 +204,11 @@ describe('deals', () => {
   });
 
   it('a buyer opens a deal on a listing', async () => {
-    await assertSucceeds(as('buyer').doc('deals/d1').set(request()));
+    await assertSucceeds(as('buyer').doc('deals/l1_buyer').set(request()));
+  });
+
+  it('the deal id is fixed to listing + buyer — no second deal under another id', async () => {
+    await assertFails(as('buyer').doc('deals/anything').set(request()));
   });
 
   it.each([
@@ -210,7 +218,8 @@ describe('deals', () => {
     ['as completed', 'buyer', { status: 'completed' }],
     ['on a non-marketplace post', 'buyer', { listingId: 'p1' }],
   ])('refuses a deal %s', async (_label, buyer, extra) => {
-    await assertFails(as(buyer).doc('deals/d1').set(request(buyer, extra)));
+    const listingId = (extra as { listingId?: string }).listingId ?? 'l1';
+    await assertFails(as(buyer).doc(`deals/${listingId}_${buyer}`).set(request(buyer, extra)));
   });
 
   it('only the two parties read it', async () => {
@@ -242,6 +251,30 @@ describe('deals', () => {
 
     it('the parties cannot be swapped under cover of an update', async () => {
       await assertFails(as('buyer').doc('deals/d1').update({ status: 'cancelled', sellerUid: 'buyer' }));
+    });
+
+    it('nobody cancels once both sides have confirmed', async () => {
+      await seed(env, { 'deals/d1': { ...request(), status: 'active', confirmedBy: { buyer: true, seller: true } } });
+      await assertFails(as('buyer').doc('deals/d1').update({ status: 'cancelled' }));
+      await assertFails(as('seller').doc('deals/d1').update({ status: 'cancelled' }));
+    });
+  });
+
+  describe('after a cancellation', () => {
+    beforeEach(async () => {
+      await seed(env, { 'deals/d1': { ...request(), status: 'cancelled', confirmedBy: { buyer: true, seller: false } } });
+    });
+
+    it('the buyer asks again, with confirmations reset', async () => {
+      await assertSucceeds(as('buyer').doc('deals/d1').update({ status: 'requested', confirmedBy: { buyer: false, seller: false } }));
+    });
+
+    it('stale confirmations cannot be carried into the new request', async () => {
+      await assertFails(as('buyer').doc('deals/d1').update({ status: 'requested' }));
+    });
+
+    it('the seller cannot reopen it', async () => {
+      await assertFails(as('seller').doc('deals/d1').update({ status: 'requested', confirmedBy: { buyer: false, seller: false } }));
     });
   });
 });
