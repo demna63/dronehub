@@ -6,6 +6,7 @@ import MarketItemView from './MarketItemView'; // ✅ ახალი იმპ�
 import { ArrowLeft } from 'lucide-react';
 import { isMarketItem } from '../constants/market';
 import { useLanguage } from '../contexts/useLanguage';
+import { localizePost } from '../utils/localizePost';
 import { scrollAppToTop } from '../utils/appScroll';
 
 interface SinglePostPageProps {
@@ -24,7 +25,7 @@ const SinglePostPage: React.FC<SinglePostPageProps> = ({
   post, currentUser, allPosts, onToggleSave, savedPostIds,
   onLoginClick, onDeletePost, onEditPost, onAddComment
 }) => {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const navigate = useNavigate();
   const location = useLocation();
   /** Set by the feed row's ⋯ → Edit. */
@@ -53,7 +54,7 @@ const SinglePostPage: React.FC<SinglePostPageProps> = ({
 
   return (
     <div>
-      {!isListing && <h1 className="sr-only">{post.title}</h1>}
+      {!isListing && <h1 className="sr-only">{localizePost(post, language).title}</h1>}
 
       <button
         type="button"
@@ -105,7 +106,7 @@ const SinglePostPage: React.FC<SinglePostPageProps> = ({
                       onClick={() => navigate(`/post/${simPost.id}`)}
                       className="flex flex-col gap-1 rounded-[10px] px-2.5 py-2.5 text-left transition-colors hover:bg-white/5"
                     >
-                      <span className="line-clamp-2 text-sm font-bold text-ink-2">{simPost.title}</span>
+                      <span className="line-clamp-2 text-sm font-bold text-ink-2">{localizePost(simPost, language).title}</span>
                       <span className="text-xs text-ink-3">
                         {simPost.author} · {t('related_comments_count', { count: simPost.commentsCount || 0 })}
                       </span>

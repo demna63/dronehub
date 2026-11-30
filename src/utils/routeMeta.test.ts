@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { canonicalPath, canonicalUrl, pageTitle, resolveRouteMeta, summarize, TITLE_MAX } from './routeMeta';
+import {
+  canonicalPath,
+  canonicalUrl,
+  hasLanguageAlternates,
+  languageAlternates,
+  pageTitle,
+  resolveRouteMeta,
+  summarize,
+  TITLE_MAX,
+} from './routeMeta';
 
 const t = (key: string) => `«${key}»`;
 
@@ -88,5 +97,40 @@ describe('post titles', () => {
     expect(pageTitle(long)).toBe(long);
     expect(pageTitle('მოკლე სათაური')).toBe('მოკლე სათაური | DroneHub Georgia');
     expect(Array.from(pageTitle('x'.repeat(41))).length).toBeLessThanOrEqual(TITLE_MAX);
+  });
+});
+
+describe('languages', () => {
+  it('gives each language its own canonical for interface pages', () => {
+    expect(canonicalUrl('/tools', 'en')).toBe('https://dronehub.ge/en/tools');
+    expect(canonicalUrl('/en/tools', 'en')).toBe('https://dronehub.ge/en/tools');
+    expect(canonicalUrl('/', 'en')).toBe('https://dronehub.ge/en');
+    expect(canonicalUrl('/en/wiki/', 'en')).toBe('https://dronehub.ge/en/regulations');
+    expect(canonicalUrl('/tools')).toBe('https://dronehub.ge/tools');
+  });
+
+  it('keeps one Georgian canonical for user content from either language', () => {
+    expect(hasLanguageAlternates('/en/post/abc')).toBe(false);
+    expect(hasLanguageAlternates('/u/abc')).toBe(false);
+    expect(canonicalUrl('/post/abc', 'en')).toBe('https://dronehub.ge/post/abc');
+    expect(languageAlternates('/en/post/abc')).toEqual([]);
+  });
+
+  it('declares the same reciprocal hreflang set from both URLs', () => {
+    const expected = [
+      { hreflang: 'ka', href: 'https://dronehub.ge/market' },
+      { hreflang: 'en', href: 'https://dronehub.ge/en/market' },
+      { hreflang: 'x-default', href: 'https://dronehub.ge/market' },
+    ];
+    expect(languageAlternates('/market')).toEqual(expected);
+    expect(languageAlternates('/en/market')).toEqual(expected);
+    expect(languageAlternates('/en/marketplace')).toEqual(expected);
+  });
+
+  it('resolves a prefixed path like its bare route', () => {
+    expect(resolveRouteMeta('/en/tools/fresnel', t, {}, 'en')).toEqual({
+      ...resolveRouteMeta('/tools/fresnel', t),
+      canonical: 'https://dronehub.ge/en/tools/fresnel',
+    });
   });
 });

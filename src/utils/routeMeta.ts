@@ -8,6 +8,9 @@
  * canonical than user" report this module exists to prevent.
  */
 
+import type { Language } from './translations';
+import { DEFAULT_LANGUAGE, localizePath, stripLocale } from './locale';
+
 export const SITE_ORIGIN = 'https://dronehub.ge';
 export const BASE_TITLE = 'DroneHub Georgia';
 
@@ -119,7 +122,49 @@ export const canonicalPath = (pathname: string): string => {
   return CANONICAL_ALIASES[path] ?? path;
 };
 
-export const canonicalUrl = (pathname: string): string => `${SITE_ORIGIN}${canonicalPath(pathname)}`;
+/**
+ * Routes whose body is user content — a post, a profile — written in whatever
+ * language its author used. The English interface around it does not make a
+ * second document, so these keep one URL: the Georgian one is canonical from
+ * either language, and they carry no hreflang alternates (Google treats an
+ * untranslated "alternate" as a duplicate, not a translation).
+ */
+const SINGLE_LANGUAGE_ROUTE = /^\/(?:post|u)\//;
+
+/** True for interface pages that exist once per language. */
+export const hasLanguageAlternates = (pathname: string): boolean =>
+  !SINGLE_LANGUAGE_ROUTE.test(stripLocale(pathname));
+
+/**
+ * Absolute canonical URL of `pathname` (with or without a language prefix)
+ * as seen in `language`.
+ */
+export const canonicalUrl = (pathname: string, language: Language = DEFAULT_LANGUAGE): string => {
+  const path = canonicalPath(stripLocale(pathname));
+  const target = hasLanguageAlternates(path) ? language : DEFAULT_LANGUAGE;
+  return `${SITE_ORIGIN}${localizePath(path, target)}`;
+};
+
+export interface LanguageAlternate {
+  hreflang: Language | 'x-default';
+  href: string;
+}
+
+/**
+ * `<link rel="alternate" hreflang>` set for a page: every language plus
+ * `x-default` (Georgian, the site's default). Empty for single-language routes.
+ * Identical from either language's URL — hreflang must be reciprocal.
+ */
+export const languageAlternates = (pathname: string): LanguageAlternate[] => {
+  const path = canonicalPath(stripLocale(pathname));
+  if (!hasLanguageAlternates(path)) return [];
+  const ka = `${SITE_ORIGIN}${localizePath(path, 'ka')}`;
+  return [
+    { hreflang: 'ka', href: ka },
+    { hreflang: 'en', href: `${SITE_ORIGIN}${localizePath(path, 'en')}` },
+    { hreflang: 'x-default', href: ka },
+  ];
+};
 
 /**
  * Collapse whitespace and cut to `max` code points, ending in an ellipsis when
@@ -133,12 +178,18 @@ export const summarize = (text: string, max: number = META_DESCRIPTION_MAX): str
   return `${chars.slice(0, max - 1).join('').trimEnd()}…`;
 };
 
+/**
+ * @param pathname route path, with or without a language prefix.
+ * @param t translator for `language`.
+ * @param language decides the canonical URL; Georgian when omitted.
+ */
 export const resolveRouteMeta = (
   pathname: string,
   t: Translate,
   override: RouteMetaOverride = {},
+  language: Language = DEFAULT_LANGUAGE,
 ): RouteMeta => {
-  const segments = pathname.split('/').filter(Boolean);
+  const segments = stripLocale(pathname).split('/').filter(Boolean);
   const first = segments[0] ?? '';
   const second = segments[1] ?? '';
 
@@ -167,5 +218,5 @@ export const resolveRouteMeta = (
   }
   if (!description) description = t('meta_desc_default');
 
-  return { title, description, canonical: canonicalUrl(pathname) };
+  return { title, description, canonical: canonicalUrl(pathname, language) };
 };

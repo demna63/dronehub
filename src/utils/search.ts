@@ -39,10 +39,22 @@ interface PostHaystack {
  * single legacy document missing `title`, `content` or `author` threw a
  * TypeError that took the entire result set with it.
  */
+/**
+ * The English translation's text, if the document carries one. `en` comes
+ * straight from Firestore, so its fields are coerced like everything else.
+ */
+const translated = (post: Post, field: 'title' | 'content'): unknown =>
+  typeof post.en === 'object' && post.en !== null ? post.en[field] : undefined;
+
+/**
+ * Both languages are searched whatever the interface language: an English
+ * reader searching "discounts" should find a post whose Georgian text says
+ * ფასდაკლებები, and a model name typed in either script matches either way.
+ */
 const haystackOf = (post: Post): PostHaystack => ({
-  title: normalize(post.title),
+  title: normalize([post.title, translated(post, 'title')].join(' ')),
   tags: normalize([...(post.tags ?? []), post.category, post.subCategory, post.brand].join(' ')),
-  body: normalize([post.content, post.author].join(' ')),
+  body: normalize([post.content, translated(post, 'content'), post.author].join(' ')),
 });
 
 /**

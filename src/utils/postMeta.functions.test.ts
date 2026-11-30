@@ -6,8 +6,10 @@ import { describe, expect, it } from 'vitest';
 import postMeta from '../../functions/postMeta.js';
 import { summarize as routeSummarize, pageTitle as routePageTitle } from './routeMeta';
 
-const { POST_ID, renderPostShell, templateHost, summarize, pageTitle } = postMeta as {
+const { POST_ID, renderPostShell, templateHost, summarize, pageTitle, parsePostPath, shellPath } = postMeta as {
   pageTitle: (title: string) => string;
+  parsePostPath: (path: string) => { language: 'ka' | 'en'; postId: string };
+  shellPath: (language: 'ka' | 'en') => string;
   POST_ID: RegExp;
   renderPostShell: (template: string, postId: string, post: Record<string, unknown> | null) => string;
   templateHost: (forwardedHost: string | undefined) => string;
@@ -160,5 +162,32 @@ describe('pageTitle mirror', () => {
   it('names an untitled post after its body', () => {
     const html = renderPostShell(template, 'abc123', { title: '', content: 'FPV  დრონის აწყობა' });
     expect(html).toContain('<title>FPV დრონის აწყობა | DroneHub Georgia</title>');
+  });
+});
+
+describe('English post paths', () => {
+  it('parses the language and id from either form', () => {
+    expect(parsePostPath('/post/abc123')).toEqual({ language: 'ka', postId: 'abc123' });
+    expect(parsePostPath('/en/post/abc123')).toEqual({ language: 'en', postId: 'abc123' });
+    expect(parsePostPath('/en/post/abc123/extra')).toEqual({ language: 'en', postId: 'abc123' });
+    expect(parsePostPath('/en/post/%E0%A4%A')).toEqual({ language: 'en', postId: '' });
+    expect(parsePostPath('')).toEqual({ language: 'ka', postId: '' });
+  });
+
+  it('fills the shell of the request language', () => {
+    expect(shellPath('en')).toBe('/en/index.html');
+    expect(shellPath('ka')).toBe('/index.html');
+  });
+
+  it('drops the home page hreflang set and keeps the Georgian canonical', () => {
+    const home = template.replace(
+      /(<link rel="canonical" href="[^"]*" \/>)/,
+      '$1\n    <link rel="alternate" hreflang="ka" href="https://dronehub.ge/" />\n    <link rel="alternate" hreflang="en" href="https://dronehub.ge/en" />',
+    );
+    expect(home).toContain('hreflang="en"');
+    const html = renderPostShell(home, 'abc123', { title: 'T', content: 'c' });
+    expect(html).not.toContain('hreflang=');
+    expect(html).toContain('<link rel="canonical" href="https://dronehub.ge/post/abc123"');
+    expect(renderPostShell(home, 'gone', null)).not.toContain('hreflang=');
   });
 });

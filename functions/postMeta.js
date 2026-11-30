@@ -31,6 +31,33 @@ const DESCRIPTION_MAX = 160;
 const TITLE_MAX = 60;
 const UNTITLED_POST_MAX = 60;
 
+/** `<link rel="alternate" hreflang>` — the template home page's language set. */
+const ALTERNATE_LINKS = /\s*<link\s+rel="alternate"\s+hreflang="[^"]*"\s+href="[^"]*"\s*\/?>/g;
+
+/**
+ * Language and post id of a `/post/<id>` or `/en/post/<id>` request path.
+ * A malformed %-escape is simply not a post id.
+ * @param {string} path
+ * @returns {{ language: 'ka' | 'en', postId: string }}
+ */
+const parsePostPath = (path) => {
+  const segments = String(path || '').split('/');
+  const language = segments[1] === 'en' ? 'en' : 'ka';
+  const raw = segments[language === 'en' ? 3 : 2] || '';
+  try {
+    return { language, postId: decodeURIComponent(raw) };
+  } catch {
+    return { language, postId: '' };
+  }
+};
+
+/**
+ * The shell to fill for `language`: the prerendered home page of that
+ * language, so `<html lang>`, og:locale and the boot language are right
+ * before any script runs.
+ */
+const shellPath = (language) => (language === 'en' ? '/en/index.html' : '/index.html');
+
 /** Firestore auto-ids; anything else cannot be a post and skips the lookup. */
 const POST_ID = /^[A-Za-z0-9]{1,128}$/;
 
@@ -95,8 +122,12 @@ const removeMeta = (html, key) => {
  * @returns {string}
  */
 const renderPostShell = (template, postId, post) => {
+  // One URL per post, the Georgian one, from either language: a post is its
+  // author's text, not a translation (hasLanguageAlternates in routeMeta.ts).
   const url = `${SITE}/post/${encodeURIComponent(postId)}`;
-  let html = template;
+  // The template is a prerendered home page; its hreflang set describes the
+  // home page, and a post has none.
+  let html = template.replace(ALTERNATE_LINKS, '');
 
   if (!post) {
     // Real 404 status is set by the caller; noindex matches what NotFound sets
@@ -154,4 +185,4 @@ const renderPostShell = (template, postId, post) => {
   return html;
 };
 
-module.exports = { POST_ID, renderPostShell, templateHost, escapeHtml, summarize, pageTitle };
+module.exports = { POST_ID, renderPostShell, templateHost, escapeHtml, summarize, pageTitle, parsePostPath, shellPath };

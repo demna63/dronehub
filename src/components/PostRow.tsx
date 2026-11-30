@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Bookmark, MessageSquare, MoreHorizontal, Pencil, Share2, Trash2 } from 'lucide-react';
 import type { Post } from '../types';
 import { useLanguage } from '../contexts/useLanguage';
+import { localizePost } from '../utils/localizePost';
 import { useToast } from '../contexts/useToast';
 import { telemetryDisplay } from '../utils/telemetry';
 import { feedExcerpt } from '../utils/feedExcerpt';
@@ -43,7 +44,8 @@ const META_LINK =
  * live on the post page; the row only summarises them.
  */
 const PostRow: React.FC<PostRowProps> = ({ post, isSaved, onToggleSave, canManage = false, onDelete, priority = false }) => {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
+  const shown = localizePost(post, language);
   const { showToast } = useToast();
   const navigate = useNavigate();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -70,7 +72,7 @@ const PostRow: React.FC<PostRowProps> = ({ post, isSaved, onToggleSave, canManag
   const href = `/post/${post.id}`;
   const categoryId = (post.subCategory || post.category || '').trim();
   const category = postCategoryLabel(post, t);
-  const excerpt = feedExcerpt(post.content, post.title);
+  const excerpt = feedExcerpt(shown.content, shown.title);
   const { stars, count, isConfirmed } = telemetryDisplay(post.telemetry);
 
   const handleShare = () => {
@@ -128,7 +130,7 @@ const PostRow: React.FC<PostRowProps> = ({ post, isSaved, onToggleSave, canManag
 
         <h2 className="text-[15px] font-bold leading-[1.4] text-ink [text-wrap:pretty] sm:text-base">
           <Link to={href} className="after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:after:rounded-lg focus-visible:after:outline focus-visible:after:outline-2 focus-visible:after:outline-accent">
-            {post.title}
+            {shown.title}
           </Link>
         </h2>
 

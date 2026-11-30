@@ -14,6 +14,7 @@ import CommentBody from './CommentBody';
 import Avatar from './Avatar';
 import { COMMENT_MAX_LENGTH } from '../constants/limits';
 import { useLanguage } from '../contexts/useLanguage';
+import { localizePost } from '../utils/localizePost';
 import { PostTime } from './PostTime';
 import { postCategoryLabel } from '../utils/postCategory';
 
@@ -44,7 +45,9 @@ const PostCard: React.FC<PostCardProps> = ({
   defaultExpanded = false,
   startInEdit = false,
 }) => {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
+  // Display copy only: edit and save keep using `post`, the original.
+  const shown = localizePost(post, language);
   const navigate = useNavigate();
   const [isCopied, setIsCopied] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
@@ -176,7 +179,7 @@ const PostCard: React.FC<PostCardProps> = ({
           </div>
         </header>
 
-        <h2 className="text-xl font-extrabold leading-snug text-ink [text-wrap:pretty] sm:text-2xl">{post.title}</h2>
+        <h2 className="text-xl font-extrabold leading-snug text-ink [text-wrap:pretty] sm:text-2xl">{shown.title}</h2>
 
         {isEditing ? (
           <div className="flex flex-col gap-3">
@@ -208,14 +211,14 @@ const PostCard: React.FC<PostCardProps> = ({
             </div>
           </div>
         ) : (
-          post.content && <p className="whitespace-pre-wrap text-[15px] leading-relaxed text-ink-2">{post.content}</p>
+          shown.content && <p className="whitespace-pre-wrap text-[15px] leading-relaxed text-ink-2">{shown.content}</p>
         )}
 
         {post.image && !isEditing && (
           <div className="overflow-hidden rounded-[10px] bg-surface-2">
             <img
               src={post.image}
-              alt={post.title}
+              alt={shown.title}
               {...(post.imageWidth && post.imageHeight ? { width: post.imageWidth, height: post.imageHeight } : {})}
               className="h-auto max-h-[640px] w-full object-contain"
             />

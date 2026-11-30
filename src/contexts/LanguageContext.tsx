@@ -1,48 +1,50 @@
 import React, { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { interpolate, translations, type Language } from '../utils/translations';
+import { DEFAULT_LANGUAGE, otherLanguage, readLanguagePreference, writeLanguagePreference } from '../utils/locale';
 import { LanguageContext } from './useLanguage';
 
-const STORAGE_KEY = 'dhg_language';
+interface LanguageProviderProps {
+  children: ReactNode;
+  /**
+   * Controlled mode. In the app the language is part of the URL, so
+   * `LocaleRouter` passes the one its location names and is told about
+   * switches through `onLanguageChange`. Left out (tests, isolated trees),
+   * the provider keeps its own state, seeded from the stored preference.
+   */
+  language?: Language;
+  /** Required with `language`: must move `language` to `next`. */
+  onLanguageChange?: (next: Language) => void;
+}
 
-const isLanguage = (value: unknown): value is Language => value === 'ka' || value === 'en';
-
-/**
- * The stored choice, or Georgian.
- *
- * localStorage throws outright in some privacy configurations, so the read is
- * guarded — a browser that blocks site data should fall back to the default,
- * not fail to render the app.
- */
-const readStoredLanguage = (): Language => {
-  try {
-    const stored = window.localStorage.getItem(STORAGE_KEY);
-    return isLanguage(stored) ? stored : 'ka';
-  } catch {
-    return 'ka';
-  }
-};
-
-export const LanguageProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
-  // Was `useState('ka')` with no persistence: every reload threw the choice
-  // away and snapped back to Georgian.
-  const [language, setLanguageState] = useState<Language>(readStoredLanguage);
+export const LanguageProvider: React.FC<LanguageProviderProps> = ({
+  children,
+  language: controlledLanguage,
+  onLanguageChange,
+}) => {
+  const [ownLanguage, setOwnLanguage] = useState<Language>(() => readLanguagePreference() ?? DEFAULT_LANGUAGE);
+  const language = controlledLanguage ?? ownLanguage;
 
   useEffect(() => {
-    try {
-      window.localStorage.setItem(STORAGE_KEY, language);
-    } catch {
-      /* storage blocked — the choice simply does not survive this session */
-    }
     // index.html hardcodes lang="ka". Leaving it there while the UI is English
     // tells screen readers and translation tooling the wrong language.
     document.documentElement.lang = language;
   }, [language]);
 
-  const setLanguage = useCallback((next: Language) => setLanguageState(next), []);
-  const toggleLanguage = useCallback(
-    () => setLanguageState((prev) => (prev === 'ka' ? 'en' : 'ka')),
-    [],
+  const setLanguage = useCallback(
+    (next: Language) => {
+      if (next === language) return;
+      // Only an explicit switch is a preference; arriving on an /en link is not.
+      writeLanguagePreference(next);
+      if (controlledLanguage !== undefined && onLanguageChange) {
+        onLanguageChange(next);
+      } else {
+        setOwnLanguage(next);
+      }
+    },
+    [language, controlledLanguage, onLanguageChange],
   );
+
+  const toggleLanguage = useCallback(() => setLanguage(otherLanguage(language)), [language, setLanguage]);
 
   const t = useCallback((key: string, vars?: Record<string, string | number>): string => {
     const table = translations[language] as Record<string, string>;

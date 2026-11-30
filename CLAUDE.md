@@ -27,7 +27,7 @@ does not exist yet.
 
 ## არქიტექტურა
 - `src/components/` — UI
-- `src/routes/AppRoutes.tsx` — routing
+- `src/routes/AppRoutes.tsx` — routing; `src/routes/LocaleRouter.tsx` — router + URL-driven language
 - `src/components/ToolsHub.tsx` — nested `/tools/*` tools
 - `src/config/ecosystemLinks.ts` — cross-site nav (main, PID, VTX)
 - `src/lib/firebase/` — Firebase init
@@ -83,5 +83,13 @@ the build. CI runs `lint` and `test` on every PR.
   `builds/`, `stl_*`): every upload gets a fresh `${Date.now()}_name` path and the client
   never overwrites or deletes. `spots/{uid}/` is owner-writable.
 - **Votes are private**: `posts/{id}/votes/{uid}` is readable only by its owner (or admin).
+- **Language is the URL**: Georgian at the root, English under `/en/*`. `LocaleRouter`
+  (`src/routes/LocaleRouter.tsx`) derives both the language and the router basename from one
+  location, so `<Link to="/x">` / `navigate('/x')` stay in the active language untouched — never
+  hardcode `/en`. Raw `window.location.pathname` carries the prefix: pass it through
+  `stripLocale()` (`src/utils/locale.ts`). `/post/*` and `/u/*` are user content: one Georgian
+  canonical, no hreflang (`hasLanguageAlternates` in `routeMeta.ts`). Every other route is
+  prerendered in both languages with reciprocal hreflang; `firebase.json` has a second shell
+  rewrite (`/app-shell-en.html`) and `/en/post/**` → `postMeta`.
 - **No `alert()` / `window.confirm()`.** Use `useToast()` and the inline two-step
   confirm pattern (see `CommentBody.tsx`).

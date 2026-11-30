@@ -25,6 +25,26 @@ const staticPages = [
   { url: '/regulations', changefreq: 'monthly', priority: 0.7 },
 ];
 
+/**
+ * Interface pages exist in Georgian (root) and English (/en). Each gets one
+ * <url> per language, both listing the full reciprocal hreflang set, which is
+ * what Google requires before it trusts either side. Must agree with
+ * localizePath / languageAlternates in src/utils (the prerender writes the
+ * same alternates into each page's <head>).
+ */
+const localized = (page) => {
+  const enUrl = page.url === '/' ? '/en' : `/en${page.url}`;
+  const links = [
+    { lang: 'ka', url: `${BASE_URL}${page.url}` },
+    { lang: 'en', url: `${BASE_URL}${enUrl}` },
+    { lang: 'x-default', url: `${BASE_URL}${page.url}` },
+  ];
+  return [
+    { ...page, links },
+    { ...page, url: enUrl, links },
+  ];
+};
+
 async function generateSitemap() {
   const dynamicPages = [];
 
@@ -66,7 +86,9 @@ async function generateSitemap() {
     }
   }
 
-  const allPages = [...staticPages, ...dynamicPages];
+  // Posts are user content in their author's language: one URL each, no
+  // alternates (see hasLanguageAlternates in src/utils/routeMeta.ts).
+  const allPages = [...staticPages.flatMap(localized), ...dynamicPages];
 
   const sitemapStream = new SitemapStream({ hostname: BASE_URL });
   const writeStream = createWriteStream(OUTPUT);

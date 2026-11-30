@@ -62,6 +62,28 @@ describe('scorePost', () => {
   });
 });
 
+describe('translations', () => {
+  const translatedPost = post({
+    title: 'ფასდაკლებები დრონებზე',
+    content: 'შავი პარასკევი',
+    en: { title: 'Drone discounts', content: 'Black Friday deals' },
+  });
+
+  it('finds a post by its English title and body', () => {
+    expect(scorePost(translatedPost, tokenizeQuery('discounts'))).toBeGreaterThan(0);
+    expect(scorePost(translatedPost, tokenizeQuery('black friday'))).toBeGreaterThan(0);
+  });
+
+  it('still finds it in Georgian', () => {
+    expect(scorePost(translatedPost, tokenizeQuery('ფასდაკლებები'))).toBeGreaterThan(0);
+  });
+
+  it('ignores a malformed translation', () => {
+    const broken = post({ title: 'A', en: 'oops' as unknown as Post['en'] });
+    expect(() => scorePost(broken, tokenizeQuery('a'))).not.toThrow();
+  });
+});
+
 describe('searchPosts', () => {
   it('returns matches ordered by relevance', () => {
     const results = searchPosts([

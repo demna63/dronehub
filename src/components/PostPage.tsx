@@ -8,6 +8,7 @@ import type { FeedProps } from './Feed';
 import PostCardSkeleton from './PostCardSkeleton';
 import NotFound from './NotFound';
 import { useLanguage } from '../contexts/useLanguage';
+import { localizePost } from '../utils/localizePost';
 
 interface PostPageProps {
   posts: Post[];
@@ -16,7 +17,7 @@ interface PostPageProps {
 }
 
 const PostPage: React.FC<PostPageProps> = ({ posts, currentUser, feedProps }) => {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const { postId } = useParams<{ postId: string }>();
   /**
    * The fetch result is keyed by the id it was fetched for. A `loading` flag
@@ -70,9 +71,13 @@ const PostPage: React.FC<PostPageProps> = ({ posts, currentUser, feedProps }) =>
     return <NotFound noindex={!remote?.failed} />;
   }
 
+  // Title and description follow the interface language; the canonical stays
+  // the Georgian URL either way (hasLanguageAlternates in routeMeta.ts).
+  const shown = localizePost(post, language);
+
   return (
     <>
-      <PageMeta title={post.title} description={post.content || undefined} />
+      <PageMeta title={shown.title} description={shown.content || undefined} />
       <SinglePostPage
         post={post}
         currentUser={currentUser}

@@ -9,6 +9,7 @@ import type { MeetRoomData, Notification as NotificationType, Post, User, VlogEn
 import type { PostCursor, PostSort } from '../services/firestoreRepository';
 import { readCachedData, writeCachedData } from '../utils/offlineCache';
 import { useLanguage } from '../contexts/useLanguage';
+import { stripLocale } from '../utils/locale';
 
 const readStaleCache = <T,>(key: 'posts' | 'feed' | 'vlogs' | 'meetRooms') =>
   readCachedData<T>(key, { allowStale: true });
@@ -112,7 +113,7 @@ export const useAppData = () => {
    * would flash the wrong posts before the facet query lands.
    */
   const [posts, setPosts] = useState<Post[]>(() => {
-    if (typeof window === 'undefined' || window.location.pathname !== '/') return [];
+    if (typeof window === 'undefined' || stripLocale(window.location.pathname) !== '/') return [];
     const cached = readStaleCache<Post[]>('feed');
     if (cached && cached.length > 0) return cached;
     return readFirstPageProbe() ?? [];
@@ -156,7 +157,7 @@ export const useAppData = () => {
    * it only if nothing better has arrived (the SDK page or the cache).
    */
   useEffect(() => {
-    if (window.location.pathname !== '/') return;
+    if (stripLocale(window.location.pathname) !== '/') return;
     const onFirstPage = () => {
       const page = readFirstPageProbe();
       if (page) setPosts((current) => (current.length === 0 ? page : current));

@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { renderAppShell, renderHead, renderNotFound, sitemapPaths } from '../../build/seoPrerender';
+import { prerenderPaths, renderAppShell, renderHead, renderNotFound, sitemapPaths } from '../../build/seoPrerender';
+import { languageAlternates } from './routeMeta';
 
 /**
  * Runs against the real `index.html`: if a head tag the prerender rewrites is
@@ -96,5 +97,49 @@ describe('renderHead body', () => {
     expect(html).toContain('"@type":"DiscussionForumPosting"');
     expect(html).toContain('Dimitri · 2026-03-20');
     expect(html).toContain('<p>Body text</p>');
+  });
+});
+
+describe('English pages', () => {
+  const english = renderHead(template, {
+    title: 'Tools | DroneHub Georgia',
+    description: 'Pilot tools',
+    canonical: 'https://dronehub.ge/en/tools',
+    type: 'website',
+    image: null,
+    heading: 'Tools',
+    language: 'en',
+    alternates: languageAlternates('/en/tools'),
+  });
+
+  it('declares English in the raw HTML', () => {
+    expect(english).toContain('<html lang="en">');
+    expect(english).toContain('<meta property="og:locale" content="en_US" />');
+    expect(english).toContain('<meta property="og:locale:alternate" content="ka_GE" />');
+  });
+
+  it('writes the hreflang set right after the canonical', () => {
+    expect(english).toMatch(
+      /<link rel="canonical" href="https:\/\/dronehub\.ge\/en\/tools" \/>\s*<link rel="alternate" hreflang="ka" href="https:\/\/dronehub\.ge\/tools" \/>\s*<link rel="alternate" hreflang="en" href="https:\/\/dronehub\.ge\/en\/tools" \/>\s*<link rel="alternate" hreflang="x-default" href="https:\/\/dronehub\.ge\/tools" \/>/,
+    );
+  });
+
+  it('leaves Georgian pages Georgian and posts without alternates', () => {
+    const html = renderHead(template, head);
+    expect(html).toContain('<html lang="ka">');
+    expect(html).not.toContain('hreflang=');
+  });
+
+  it('has an English app shell with no canonical', () => {
+    const shell = renderAppShell(template, 'en');
+    expect(shell).toContain('<html lang="en">');
+    expect(shell).not.toContain('rel="canonical"');
+  });
+
+  it('prerenders both languages of every interface page, posts once', () => {
+    expect(prerenderPaths(['/', '/tools', '/post/abc']).sort()).toEqual(
+      ['/', '/en', '/en/tools', '/post/abc', '/tools'].sort(),
+    );
+    expect(prerenderPaths(['/tools', '/en/tools'])).toHaveLength(2);
   });
 });

@@ -5,7 +5,7 @@ const { defineSecret } = require('firebase-functions/params');
 const { GoogleGenAI } = require('@google/genai');
 const { initializeApp } = require('firebase-admin/app');
 const { getFirestore, FieldValue } = require('firebase-admin/firestore');
-const { POST_ID, renderPostShell, templateHost } = require('./postMeta');
+const { POST_ID, renderPostShell, templateHost, parsePostPath, shellPath } = require('./postMeta');
 
 initializeApp();
 const db = getFirestore();
@@ -337,32 +337,27 @@ exports.onCommentDeleted = onDocumentDeleted(commentCountOptions, (event) =>
   adjustCommentCount(event.params.postId, -1));
 
 // =============================================================================
-// POST LINK PREVIEWS — Hosting rewrites /post/** here (see postMeta.js)
+// POST LINK PREVIEWS — Hosting rewrites /post/** and /en/post/** here (see postMeta.js)
 // =============================================================================
 
-const fetchShell = async (host) => {
-  const res = await fetch(`https://${host}/index.html`, { headers: { 'cache-control': 'no-cache' } });
+const fetchShell = async (host, language) => {
+  const res = await fetch(`https://${host}${shellPath(language)}`, { headers: { 'cache-control': 'no-cache' } });
   if (!res.ok) throw new Error(`shell ${host} ${res.status}`);
   return res.text();
 };
 
 exports.postMeta = onRequest({ region: FIRESTORE_REGION, maxInstances: 10 }, async (req, res) => {
   const host = templateHost(req.get('x-forwarded-host'));
-  // /post/<id>[/...]; a malformed %-escape is simply not a post id.
-  let postId = '';
-  try {
-    postId = decodeURIComponent(String(req.path || '').split('/')[2] || '');
-  } catch {
-    postId = '';
-  }
+  // /post/<id>[/...] or /en/post/<id>[/...]
+  const { language, postId } = parsePostPath(req.path);
 
   let template;
   try {
-    template = await fetchShell(host);
+    template = await fetchShell(host, language);
   } catch (error) {
     console.error('postMeta: shell fetch failed', error);
     try {
-      template = await fetchShell('dronehub.ge');
+      template = await fetchShell('dronehub.ge', language);
     } catch {
       res.status(503).set('Retry-After', '30').send('Service temporarily unavailable');
       return;

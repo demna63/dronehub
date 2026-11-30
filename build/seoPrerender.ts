@@ -10,8 +10,13 @@
  *  - writes `dist/<path>/index.html` for every `<loc>` in `dist/sitemap.xml`,
  *    with that route's title, description, canonical and OpenGraph tags
  *    (resolved by the same `resolveRouteMeta` that `PageMeta` uses at runtime);
- *  - writes `dist/app-shell.html`, the rewrite target for every other path,
- *    with no canonical at all — `PageMeta` adds the right one once it runs.
+ *  - writes the same page under `dist/en/<path>/index.html` in English for
+ *    every interface route, each language declaring the other through
+ *    reciprocal hreflang links (posts keep one, Georgian, URL — see
+ *    `hasLanguageAlternates`);
+ *  - writes `dist/app-shell.html` and `dist/app-shell-en.html`, the rewrite
+ *    targets for every other path, with no canonical at all — `PageMeta` adds
+ *    the right one once it runs.
  *
  * `firebase.json` serves these with `trailingSlash: false`: `/post/abc` is
  * answered by `post/abc/index.html` with a 200, while `/index.html` stays a
@@ -23,8 +28,24 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Plugin, ResolvedConfig } from 'vite';
-import { translations } from '../src/utils/translations';
-import { BASE_TITLE, SITE_ORIGIN, resolveRouteMeta, type RouteMeta } from '../src/utils/routeMeta';
+import { translations, type Language } from '../src/utils/translations';
+import {
+  BASE_TITLE,
+  SITE_ORIGIN,
+  hasLanguageAlternates,
+  languageAlternates,
+  resolveRouteMeta,
+  type LanguageAlternate,
+  type RouteMeta,
+} from '../src/utils/routeMeta';
+import {
+  DEFAULT_LANGUAGE,
+  OG_LOCALE,
+  languageFromPathname,
+  localizePath,
+  otherLanguage,
+  stripLocale,
+} from '../src/utils/locale';
 // CommonJS, shared with the postMeta Cloud Function so a post's raw HTML is
 // identical whether the prerender or the function served it.
 import postSeo from '../functions/postSeo.js';
@@ -32,6 +53,8 @@ import postSeo from '../functions/postSeo.js';
 const { postJsonLd, jsonLdScript, bodyHtml, fillRoot, addToHead } = postSeo;
 
 export const APP_SHELL_FILE = 'app-shell.html';
+/** Rewrite target for /en/* paths with no prerendered file. */
+export const APP_SHELL_EN_FILE = 'app-shell-en.html';
 /** Hosting serves this, with a 404 status, for any path no rewrite claims. */
 export const NOT_FOUND_FILE = '404.html';
 
@@ -61,9 +84,10 @@ interface FirestoreListResponse {
   nextPageToken?: string;
 }
 
-/** Georgian is the site's default language and what crawlers are served. */
-const kaStrings: Readonly<Record<string, string>> = translations.ka;
-const t = (key: string): string => kaStrings[key] ?? key;
+const translatorFor = (language: Language) => {
+  const table: Readonly<Record<string, string>> = translations[language];
+  return (key: string): string => table[key] ?? key;
+};
 
 const escapeHtml = (value: string): string =>
   value
@@ -89,6 +113,28 @@ const metaTag = (attr: 'name' | 'property', key: string) =>
   new RegExp(`<meta\\s+${attr}="${key.replace(/[.:]/g, '\\$&')}"\\s+content="[^"]*"\\s*/?>`);
 
 const CANONICAL_TAG = /<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/;
+const HTML_LANG = /<html\s+lang="[^"]*">/;
+
+/**
+ * The document's language: `<html lang>` and the og:locale pair. index.html
+ * is written for Georgian; an English page must not tell crawlers and screen
+ * readers otherwise in its raw HTML.
+ */
+const setDocumentLanguage = (html: string, language: Language): string => {
+  let out = replaceOne(html, HTML_LANG, `<html lang="${language}">`, '<html lang>');
+  out = replaceOne(out, metaTag('property', 'og:locale'), `<meta property="og:locale" content="${OG_LOCALE[language]}" />`, 'og:locale');
+  return replaceOne(
+    out,
+    metaTag('property', 'og:locale:alternate'),
+    `<meta property="og:locale:alternate" content="${OG_LOCALE[otherLanguage(language)]}" />`,
+    'og:locale:alternate',
+  );
+};
+
+const alternateLinks = (alternates: readonly LanguageAlternate[]): string =>
+  alternates
+    .map((alt) => `\n    <link rel="alternate" hreflang="${alt.hreflang}" href="${escapeHtml(alt.href)}" />`)
+    .join('');
 
 interface PageHead extends RouteMeta {
   type: 'website' | 'article';
@@ -97,6 +143,10 @@ interface PageHead extends RouteMeta {
   heading: string;
   /** Present on post pages only. */
   post?: { id: string; data: PostSeo };
+  /** Georgian when omitted. */
+  language?: Language;
+  /** hreflang set, written right after the canonical. None when omitted. */
+  alternates?: readonly LanguageAlternate[];
 }
 
 export const renderHead = (template: string, head: PageHead): string => {
@@ -112,7 +162,13 @@ export const renderHead = (template: string, head: PageHead): string => {
   html = replaceOne(html, metaTag('property', 'og:type'), `<meta property="og:type" content="${head.type}" />`, 'og:type');
   html = replaceOne(html, metaTag('name', 'twitter:title'), `<meta name="twitter:title" content="${title}" />`, 'twitter:title');
   html = replaceOne(html, metaTag('name', 'twitter:description'), `<meta name="twitter:description" content="${description}" />`, 'twitter:description');
-  html = replaceOne(html, CANONICAL_TAG, `<link rel="canonical" href="${canonical}" />`, 'canonical link');
+  html = replaceOne(
+    html,
+    CANONICAL_TAG,
+    `<link rel="canonical" href="${canonical}" />${alternateLinks(head.alternates ?? [])}`,
+    'canonical link',
+  );
+  html = setDocumentLanguage(html, head.language ?? DEFAULT_LANGUAGE);
 
   if (head.image) {
     const image = escapeHtml(head.image);
@@ -132,8 +188,11 @@ export const renderHead = (template: string, head: PageHead): string => {
 };
 
 /** The rewrite target for every non-prerendered path: no canonical claim at all. */
-export const renderAppShell = (template: string): string =>
-  replaceOne(template, new RegExp(`\\s*${CANONICAL_TAG.source}`), '', 'canonical link');
+export const renderAppShell = (template: string, language: Language = DEFAULT_LANGUAGE): string =>
+  setDocumentLanguage(
+    replaceOne(template, new RegExp(`\\s*${CANONICAL_TAG.source}`), '', 'canonical link'),
+    language,
+  );
 
 /**
  * The page Hosting returns for paths outside the SPA's route table: the same
@@ -195,25 +254,50 @@ const fetchPosts = async (): Promise<Map<string, PostSeo>> => {
 };
 
 const headFor = (path: string, posts: Map<string, PostSeo> | null): PageHead | null => {
-  const postMatch = /^\/post\/([^/]+)$/.exec(path);
+  const language = languageFromPathname(path);
+  const route = stripLocale(path);
+  const t = translatorFor(language);
+  const postMatch = /^\/post\/([^/]+)$/.exec(route);
   if (!postMatch) {
-    const meta = resolveRouteMeta(path, t);
+    const meta = resolveRouteMeta(route, t, {}, language);
     // The home title is a tagline ("DroneHub Georgia | …"); its heading is the feed's.
-    const heading = path === '/' ? t('feed_home_title') : meta.title.replace(` | ${BASE_TITLE}`, '');
-    return { ...meta, type: 'website', image: null, heading };
+    const heading = route === '/' ? t('feed_home_title') : meta.title.replace(` | ${BASE_TITLE}`, '');
+    return { ...meta, type: 'website', image: null, heading, language, alternates: languageAlternates(route) };
   }
+  // A post has one URL, the Georgian one (hasLanguageAlternates). An /en post
+  // path never comes from our sitemap; postMeta answers it at request time.
+  if (language !== DEFAULT_LANGUAGE) return null;
   const post = posts?.get(postMatch[1]);
   // Unknown post, or an empty document that is not a real post: leave it to
   // postMeta, which answers it with a 404.
   if (!post || !(post.title || post.content.trim())) return null;
-  const meta = resolveRouteMeta(path, t, { title: post.title || undefined, description: post.content || undefined });
+  const meta = resolveRouteMeta(route, t, { title: post.title || undefined, description: post.content || undefined });
   return {
     ...meta,
     type: 'article',
     image: post.image,
     heading: post.title || meta.title.replace(` | ${BASE_TITLE}`, ''),
     post: { id: postMatch[1], data: post },
+    language,
   };
+};
+
+/**
+ * Every sitemap path plus, for interface routes, its counterpart in every
+ * language. Derived here rather than trusted from the sitemap: an offline
+ * build keeps an older sitemap.xml, and the English pages must not vanish
+ * from a deploy because of that.
+ */
+export const prerenderPaths = (sitemapPathList: readonly string[]): string[] => {
+  const all = new Set<string>();
+  for (const path of sitemapPathList) {
+    all.add(path);
+    if (hasLanguageAlternates(path)) {
+      all.add(localizePath(path, 'ka'));
+      all.add(localizePath(path, 'en'));
+    }
+  }
+  return [...all];
 };
 
 export const seoPrerender = (): Plugin => {
@@ -229,7 +313,7 @@ export const seoPrerender = (): Plugin => {
     async closeBundle() {
       const outDir = config.build.outDir;
       const template = await readFile(join(outDir, 'index.html'), 'utf8');
-      const paths = sitemapPaths(await readFile(join(outDir, 'sitemap.xml'), 'utf8'));
+      const paths = prerenderPaths(sitemapPaths(await readFile(join(outDir, 'sitemap.xml'), 'utf8')));
 
       let posts: Map<string, PostSeo> | null = null;
       if (paths.some((path) => path.startsWith('/post/'))) {
@@ -244,6 +328,7 @@ export const seoPrerender = (): Plugin => {
       }
 
       await writeFile(join(outDir, APP_SHELL_FILE), renderAppShell(template));
+      await writeFile(join(outDir, APP_SHELL_EN_FILE), renderAppShell(template, 'en'));
       await writeFile(join(outDir, NOT_FOUND_FILE), renderNotFound(template));
 
       let written = 0;

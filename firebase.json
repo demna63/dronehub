@@ -28,8 +28,19 @@
         }
       },
       {
+        "source": "/en/post/**",
+        "function": {
+          "functionId": "postMeta",
+          "region": "europe-west1"
+        }
+      },
+      {
         "regex": "^/(?:admin|chat|map|marketplace|regulations|saved|search|market|(?:meet|wiki)(?:/[^/]+)?|(?:vlogs|blogs|tools)(?:/.*)?|(?:c|category|u)/[^/]+|market/category/[^/]+)$",
         "destination": "/app-shell.html"
+      },
+      {
+        "regex": "^/en(?:/(?:admin|chat|map|marketplace|regulations|saved|search|market|(?:meet|wiki)(?:/[^/]+)?|(?:vlogs|blogs|tools)(?:/.*)?|(?:c|category|u)/[^/]+|market/category/[^/]+))?$",
+        "destination": "/app-shell-en.html"
       }
     ],
     "headers": [

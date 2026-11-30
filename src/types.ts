@@ -109,6 +109,13 @@ export interface Comment {
   postId: string;
 }
 
+/** A post's title and body in another language. */
+export interface PostTranslation {
+  title: string;
+  content: string;
+  summary?: string;
+}
+
 export interface Post {
   id: string;
   author: string;
@@ -162,6 +169,12 @@ export interface Post {
   phone?: string;
   condition?: string; // 'new' | 'used' | 'damaged'
   subCategory?: string; // 'drones', 'parts', etc.
+
+  /**
+   * English translation, written by the news agent. Read it through
+   * `localizePost` — `title`/`content` above are always the original.
+   */
+  en?: PostTranslation;
 }
 
 

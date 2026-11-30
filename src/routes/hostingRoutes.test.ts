@@ -16,13 +16,18 @@ const firebase = JSON.parse(readFileSync(resolve(root, 'firebase.json'), 'utf8')
 
 const shellRewrite = firebase.hosting.rewrites.find((r) => r.destination === '/app-shell.html');
 const shellRegex = new RegExp(shellRewrite?.regex ?? '(?!)');
+const enShellRewrite = firebase.hosting.rewrites.find((r) => r.destination === '/app-shell-en.html');
+const enShellRegex = new RegExp(enShellRewrite?.regex ?? '(?!)');
 const postRewrite = firebase.hosting.rewrites.find((r) => r.source === '/post/**');
+const enPostRewrite = firebase.hosting.rewrites.find((r) => r.source === '/en/post/**');
 
 /** What Hosting does with a path, ignoring static files other than `/`. */
 const servedBy = (path: string): 'static' | 'shell' | 'function' | '404' => {
   if (path === '/') return 'static';
   if (postRewrite && path.startsWith('/post/')) return 'function';
-  return shellRegex.test(path) ? 'shell' : '404';
+  if (enPostRewrite && path.startsWith('/en/post/')) return 'function';
+  if (shellRegex.test(path)) return 'shell';
+  return enShellRegex.test(path) ? 'shell' : '404';
 };
 
 /** A concrete URL for a route pattern: params and splats filled in. */
@@ -47,7 +52,22 @@ describe('firebase.json shell rewrite covers every SPA route', () => {
     if (pattern.endsWith('/*')) expect(servedBy(pattern.slice(0, -2))).not.toBe('404');
   });
 
-  it.each(['/nope', '/wp-admin', '/admin/extra', '/u', '/u/a/b', '/market/x', '/chat/x', '/feed'])(
+  // Every route exists again under /en (LocaleRouter's basename).
+  it.each([...appRoutes, ...toolRoutes])('/en%s is served', (pattern) => {
+    const english = pattern === '/' ? '/en' : `/en${pattern}`;
+    expect(servedBy(sample(english))).not.toBe('404');
+    if (pattern.endsWith('/*')) expect(servedBy(english.slice(0, -2))).not.toBe('404');
+  });
+
+  it('sends English shell paths to the English shell', () => {
+    expect(shellRegex.test('/en/tools')).toBe(false);
+    expect(enShellRegex.test('/en/tools')).toBe(true);
+  });
+
+  it.each([
+    '/nope', '/wp-admin', '/admin/extra', '/u', '/u/a/b', '/market/x', '/chat/x', '/feed',
+    '/en/nope', '/en/u', '/en/chat/x', '/english', '/en/en', '/en/en/tools',
+  ])(
     '%s is a real 404',
     (path) => {
       expect(servedBy(path)).toBe('404');
