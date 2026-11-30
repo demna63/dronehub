@@ -5,6 +5,7 @@ import NotFound from '../NotFound';
 import SafetyNotice from './SafetyNotice';
 import SpotForm from './SpotForm';
 import SpotNotes from './SpotNotes';
+import CreateEventModal from '../events/CreateEventModal';
 import { useLanguage } from '../../contexts/useLanguage';
 import { useToast } from '../../contexts/useToast';
 import { REPUTATION } from '../../config/reputation';
@@ -23,12 +24,10 @@ const OUTLINE = 'h-9 rounded-[10px] border border-white/[0.12] px-3 text-sm font
 interface SpotPageProps {
   currentUser: User | null;
   onLoginRequest: () => void;
-  /** Opens the event form with this spot chosen (trust 1+, approved spot). */
-  onPlanFlight?: (spot: FlySpot) => void;
 }
 
 /** /spots/:spotId — everything a pilot needs before driving out: hazards, permission, notes, upcoming flights. */
-const SpotPage: React.FC<SpotPageProps> = ({ currentUser, onLoginRequest, onPlanFlight }) => {
+const SpotPage: React.FC<SpotPageProps> = ({ currentUser, onLoginRequest }) => {
   const { spotId = '' } = useParams();
   const { t, language } = useLanguage();
   const { showToast } = useToast();
@@ -39,6 +38,7 @@ const SpotPage: React.FC<SpotPageProps> = ({ currentUser, onLoginRequest, onPlan
   const [editing, setEditing] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [planning, setPlanning] = useState(false);
   const weather = usePointWeather(spot?.lat ?? null, spot?.lng ?? null);
   const names = usePilotNames(spot ? [spot.authorId] : [], Boolean(currentUser));
 
@@ -150,7 +150,7 @@ const SpotPage: React.FC<SpotPageProps> = ({ currentUser, onLoginRequest, onPlan
       <section aria-labelledby="spot-events" className="space-y-3">
         <div className="flex items-center justify-between gap-2">
           <h2 id="spot-events" className="text-base font-extrabold text-ink">{t('spot_upcoming_flights')}</h2>
-          {canPlan && onPlanFlight && <button type="button" className={OUTLINE} onClick={() => onPlanFlight(spot)}>{t('spot_plan_flight')}</button>}
+          {canPlan && <button type="button" className={OUTLINE} onClick={() => setPlanning(true)}>{t('spot_plan_flight')}</button>}
         </div>
         {events.length === 0 ? (
           <p className="text-sm text-ink-3">{t('spot_no_upcoming')}</p>
@@ -182,6 +182,11 @@ const SpotPage: React.FC<SpotPageProps> = ({ currentUser, onLoginRequest, onPlan
             <button type="button" className={OUTLINE} onClick={() => setConfirmDelete(true)}>{t('spot_delete')}</button>
           )}
         </div>
+      )}
+
+      {canPlan && currentUser && (
+        <CreateEventModal isOpen={planning} currentUser={currentUser} initialSpot={spot}
+          onClose={() => setPlanning(false)} onCreated={(id) => { setPlanning(false); navigate(`/events/${id}`); }} />
       )}
 
       {mine && currentUser && (

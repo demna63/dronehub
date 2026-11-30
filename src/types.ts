@@ -477,20 +477,29 @@ export interface FlightWeather {
 // =====================
 // 12. ჯგუფური ფრენები (FLY — events)
 // =====================
-export type EventStatus = 'scheduled' | 'cancelled';
-export type RsvpStatus = 'going' | 'maybe' | 'declined';
+export type EventStatus = 'scheduled' | 'cancelled' | 'completed';
+export type RsvpStatus = 'going' | 'waitlist' | 'cancelled';
 
 export interface FlightEvent {
   id: string;
   hostUid: string;
+  /** Up to fly.eventMaxCoHosts; they confirm attendance alongside the host. */
+  coHostUids?: string[];
   title: string;
   description?: string;
   spotId: string;
   startsAt: TimestampLike;
-  durationMin: number;
+  endsAt: TimestampLike;
+  level: string;
+  /** Absent = no limit. */
+  capacity?: number;
   status: EventStatus;
   createdAt?: TimestampLike;
-  /** Server-set once someone else's attendance is verified. */
+  /** Server-owned counters (rsvpToEvent / check-ins). */
+  goingCount?: number;
+  waitlistCount?: number;
+  checkInCount?: number;
+  /** Server-set once the completed flight counted toward the host's eventsHosted. */
   hostCounted?: boolean;
 }
 
@@ -498,6 +507,7 @@ export interface EventRsvp {
   /** The pilot's uid (the document id). */
   uid: string;
   status: RsvpStatus;
+  waitlistedAt?: TimestampLike;
   /** Server-only: set by the checkInToEvent / confirmAttendance callables. */
   checkedIn?: boolean;
   checkInMethod?: 'geo' | 'host';
