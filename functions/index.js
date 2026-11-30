@@ -13,6 +13,7 @@ const moderation = require('./reputation/moderation');
 const recent = require('./reputation/recent');
 const phone = require('./reputation/phone');
 const rsvp = require('./fly/rsvp');
+const spotGeo = require('./fly/spotGeo');
 const { getAuth } = require('firebase-admin/auth');
 const { onSchedule } = require('firebase-functions/v2/scheduler');
 const { TELEMETRY, clampRating, applyRating } = require('./rating');
@@ -314,6 +315,11 @@ exports.confirmAttendance = onCall({ region: 'us-central1', cors: true }, (reque
   }
   return fly.checkIn(db, { eventId: assertEventId(eventId), attendeeUid, callerUid: uid, method: 'host' });
 });
+
+// Server-owned geohash for viewport queries (functions/fly/spotGeo.js).
+exports.onSpotWritten = onDocumentWritten({ document: 'spots/{spotId}', region: FIRESTORE_REGION }, (event) =>
+  spotGeo.syncSpotGeohash(db, event.params.spotId, event.data && event.data.after.exists ? event.data.after.data() : undefined),
+);
 
 // Close a flight. The host may do it once it has started; the hourly job closes
 // the rest after the check-in window. Either way `eventsHosted` moves only for a

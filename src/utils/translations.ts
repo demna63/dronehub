@@ -1291,6 +1291,11 @@ export const translations = {
     'event_level_beginner': 'დამწყები',
     'event_level_intermediate': 'საშუალო',
     'event_level_advanced': 'გამოცდილი',
+    'moderation_pending_spots': 'მოდერაციის მოლოდინში მყოფი spot-ები: {count}',
+    'moderation_no_pending_spots': 'მოლოდინში spot არ არის.',
+    'moderation_approve': 'დამტკიცება',
+    'moderation_reject': 'უარყოფა',
+    'moderation_reject_confirm': 'დიახ, უარყავი',
   },
   
   en: {
@@ -2563,5 +2568,10 @@ export const translations = {
     'event_level_beginner': 'Beginner',
     'event_level_intermediate': 'Intermediate',
     'event_level_advanced': 'Advanced',
+    'moderation_pending_spots': 'Spots awaiting review: {count}',
+    'moderation_no_pending_spots': 'No spots awaiting review.',
+    'moderation_approve': 'Approve',
+    'moderation_reject': 'Reject',
+    'moderation_reject_confirm': 'Yes, reject',
   }
 };

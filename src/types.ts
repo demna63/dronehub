@@ -451,6 +451,50 @@ export type SpotUpdate = Pick<
   'name' | 'type' | 'types' | 'description' | 'warnings' | 'lat' | 'lng' | 'image' | 'status' | 'parking' | 'power'
 >;
 
+/**
+ * A FLY spot (spots/{id}). Enums come from functions/config/reputation.json
+ * `fly`; firestore.rules enforces them. `geohash` is written by onSpotWritten.
+ */
+export interface FlySpot {
+  id: string;
+  name: string;
+  description?: string;
+  /** Free-text extra warnings; structured ones are in `hazards`. */
+  warnings?: string;
+  lat: number;
+  lng: number;
+  geohash?: string;
+  type: string;
+  disciplines?: string[];
+  hazards?: string[];
+  permission: string;
+  /** Can pilots currently get in. */
+  access: 'open' | 'closed';
+  visibility: 'public' | 'members';
+  moderationStatus: 'pending' | 'approved' | 'rejected';
+  photos?: string[];
+  parking?: boolean;
+  power?: boolean;
+  authorId: string;
+  createdAt?: TimestampLike;
+  updatedAt?: TimestampLike;
+}
+
+/** What a pilot fills in; ownership, moderation status and timestamps are set by the service. */
+export type FlySpotDraft = Pick<
+  FlySpot,
+  'name' | 'description' | 'warnings' | 'lat' | 'lng' | 'type' | 'disciplines' | 'hazards'
+  | 'permission' | 'access' | 'visibility' | 'photos' | 'parking' | 'power'
+>;
+
+export interface SpotNote {
+  id: string;
+  authorId: string;
+  text: string;
+  createdAt?: TimestampLike;
+  updatedAt?: TimestampLike;
+}
+
 // =====================
 // 11. ამინდი (Flight weather)
 // =====================
