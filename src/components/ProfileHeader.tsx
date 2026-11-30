@@ -7,7 +7,7 @@ import { normalizeSocialUrl } from '../utils/socialUrl';
 import { useLanguage } from '../contexts/useLanguage';
 import { SIDEBAR_CATEGORIES } from '../constants/navigation';
 import { SOCIAL_FIELDS, experienceLevelKey, isExperienceLevel } from '../constants/profile';
-import { REPUTATION } from '../config/reputation';
+import { REPUTATION, isReputationExcluded } from '../config/reputation';
 import ReputationSignals from './profile/ReputationSignals';
 import TrustBadges from './profile/TrustBadges';
 
@@ -115,10 +115,16 @@ const ProfileHeader: React.FC<ProfileHeaderProps> = ({
             </div>
 
             <div className="mt-3 flex flex-wrap items-center justify-center gap-3 sm:justify-start">
-              <TrustBadges trustLevel={profileUser.trustLevel} restricted={profileUser.restricted} />
+              {isReputationExcluded(profileUser.id) ? (
+                <span className="rounded-md border border-white/10 px-2 py-0.5 text-xs font-bold text-ink-2">
+                  {t('profile_automated_account')}
+                </span>
+              ) : (
+                <TrustBadges trustLevel={profileUser.trustLevel} restricted={profileUser.restricted} />
+              )}
               <Stat value={String(postsCount)} label={t('profile_stat_posts')} />
             </div>
-            <ReputationSignals stats={profileUser.stats} />
+            {!isReputationExcluded(profileUser.id) && <ReputationSignals stats={profileUser.stats} />}
           </div>
 
           {isOwnProfile && (

@@ -18,10 +18,12 @@
  *                      no phone yet), then removed from the public listing
  *   4. location      → region, only for an exact known place name and only
  *                      when no region is set; everything else is left alone
+ *   5. excluded accounts (the news bot) → their `stats` and ledger entries are
+ *                      removed; they never earn reputation
  * Then the caller runs recomputeRecent for stats.*.last12m.
  */
 const { FieldValue } = require('firebase-admin/firestore');
-const { voteWeight, trustLevelOf, ledgerRef } = require('./core');
+const { voteWeight, trustLevelOf, ledgerRef, isExcluded } = require('./core');
 const { voteContribution, nextPostScore } = require('./learn');
 
 /** Exact place names (lower-cased, trimmed) → region id. Ambiguous text maps to nothing. */
@@ -70,6 +72,7 @@ const planBackfill = async (db) => {
   for (const b of builds.docs) {
     const uid = b.get('userId');
     if (!users.has(uid)) { skipped.buildsWithoutProfile += 1; continue; }
+    if (isExcluded(uid)) continue;
     learnOf(uid).builds += 1;
     ledger.push({ kind: 'build', sourceId: b.id, entry: { uid, pillar: 'learn', at: b.get('createdAt') || null } });
   }
@@ -113,6 +116,7 @@ const planBackfill = async (db) => {
   // Per-user learn totals (set, not increment).
   const statChanges = [];
   for (const [uid, data] of users) {
+    if (isExcluded(uid)) continue;
     const current = (data.stats && data.stats.learn) || {};
     const l = learn.get(uid) || { builds: 0, sum: 0, weight: 0, count: 0 };
     const score = nextPostScore({}, null, null);
@@ -154,7 +158,16 @@ const planBackfill = async (db) => {
     else unmappedLocations.push({ uid, location: data.location });
   }
 
-  return { statChanges, voteUpdates, ledger, phoneMoves, regions, unmappedLocations, skipped, weightNote: voteWeight(0) };
+  // 5. excluded accounts: remove whatever reputation they hold
+  const excludedResets = [];
+  for (const uid of users.keys()) {
+    if (!isExcluded(uid)) continue;
+    const entries = await db.collection('reputationLedger').where('uid', '==', uid).get();
+    const hasStats = users.get(uid).stats !== undefined || users.get(uid).trustLevel !== undefined;
+    if (hasStats || !entries.empty) excludedResets.push({ uid, ledgerIds: entries.docs.map((d) => d.id) });
+  }
+
+  return { statChanges, voteUpdates, ledger, phoneMoves, regions, unmappedLocations, excludedResets, skipped, weightNote: voteWeight(0) };
 };
 
 /** Write the plan. Batched; safe to re-run. */
@@ -182,6 +195,10 @@ const applyBackfill = async (db, plan) => {
   }
   for (const r of plan.regions) {
     ops.push((b) => b.update(db.doc(`users/${r.uid}`), { region: r.region }));
+  }
+  for (const x of plan.excludedResets || []) {
+    ops.push((b) => b.update(db.doc(`users/${x.uid}`), { stats: FieldValue.delete(), trustLevel: FieldValue.delete() }));
+    for (const id of x.ledgerIds) ops.push((b) => b.delete(db.doc(`reputationLedger/${id}`)));
   }
 
   const LIMIT = 400;

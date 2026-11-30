@@ -15,7 +15,7 @@
  * event — so a retried call, or two taps, count once.
  */
 const { HttpsError } = require('firebase-functions/v2/https');
-const { CONFIG, FieldValue, trustLevelOf, statsPatch, recordLedger } = require('./core');
+const { CONFIG, FieldValue, trustLevelOf, statsPatch, recordLedger, isExcluded } = require('./core');
 
 const EARTH_RADIUS_M = 6_371_000;
 
@@ -62,6 +62,7 @@ const checkIn = (db, input) => {
 
     if (event.get('status') === 'cancelled') throw fail('event-cancelled');
     if (attendeeUid === hostUid) throw fail('own-event');
+    if (isExcluded(attendeeUid)) throw fail('not-a-pilot');
 
     if (method === 'host') {
       if (callerUid !== hostUid) throw new HttpsError('permission-denied', 'not-host', { reason: 'not-host' });
@@ -124,7 +125,7 @@ const checkIn = (db, input) => {
 
     // An event counts as hosted once someone else's attendance is verified —
     // an event nobody came to earns its host nothing.
-    if (event.get('hostCounted') !== true && host.exists) {
+    if (event.get('hostCounted') !== true && host.exists && !isExcluded(hostUid)) {
       tx.update(eventRef, { hostCounted: true, hostCountedAt: FieldValue.serverTimestamp() });
       tx.set(host.ref, statsPatch('fly', { eventsHosted: FieldValue.increment(1) }), { merge: true });
       recordLedger(tx, db, 'hosted', eventId, { uid: hostUid, pillar: 'fly' });

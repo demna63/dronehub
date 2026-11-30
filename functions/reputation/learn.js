@@ -1,7 +1,7 @@
 /**
  * LEARN pillar: hangar builds and the weighted score of a pilot's posts.
  */
-const { FieldValue, voteWeight, trustLevelOf, round, ledgerRef, statsPatch } = require('./core');
+const { FieldValue, voteWeight, trustLevelOf, round, ledgerRef, statsPatch, isExcluded } = require('./core');
 
 const STAR_STEP = 20; // 0–100 rating scale → 1–5 stars (mirrors src/utils/telemetry.ts)
 
@@ -23,7 +23,7 @@ const countBuild = (db, buildId) =>
     const [build, ledger] = await Promise.all([tx.get(buildRef), tx.get(marker)]);
     if (ledger.exists) return 'already-counted';
     const uid = build.exists ? build.get('userId') : null;
-    if (typeof uid !== 'string' || !uid) return 'skipped';
+    if (typeof uid !== 'string' || !uid || isExcluded(uid)) return 'skipped';
     const user = await tx.get(db.doc(`users/${uid}`));
     // No profile yet: leave it to the backfill rather than create a stub that
     // would make the app skip writing the real profile on first sign-in.
@@ -71,7 +71,7 @@ const uncountBuild = (db, buildId) =>
 const voteContribution = ({ raterUid, authorUid, raterData, axes }) => {
   const mean = (axes.utility + axes.skill + axes.vision) / 3;
   return {
-    counted: Boolean(authorUid) && raterUid !== authorUid,
+    counted: Boolean(authorUid) && raterUid !== authorUid && !isExcluded(authorUid),
     weight: voteWeight(trustLevelOf(raterData)),
     mean: round(mean, 2),
   };

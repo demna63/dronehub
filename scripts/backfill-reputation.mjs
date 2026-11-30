@@ -65,6 +65,9 @@ console.log(`\nlocation → region — ${plan.regions.length} mapped, ${plan.unm
 for (const r of plan.regions) console.log(`  ${r.uid}: "${r.location}" → ${r.region}`);
 for (const u of plan.unmappedLocations) console.log(`  ${u.uid}: "${u.location}" — no exact match, unchanged`);
 
+console.log(`\nexcluded accounts (bots) — ${plan.excludedResets.length} reset`);
+for (const x of plan.excludedResets) console.log(`  ${x.uid}: remove stats/trustLevel and ${x.ledgerIds.length} ledger entr(y/ies)`);
+
 console.log('\nskipped:', plan.skipped);
 
 if (!APPLY) {

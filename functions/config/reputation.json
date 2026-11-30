@@ -1,5 +1,6 @@
 {
-  "$comment": "Single source of truth for pilot reputation. Read by functions/ (require) and by the SPA via src/config/reputation.ts. Enums are also restated in firestore.rules, which cannot import; src/config/reputation.mirror.test.ts fails the build if they drift.",
+  "$comment": "Single source of truth for pilot reputation. Read by functions/ (require) and by the SPA via src/config/reputation.ts. Enums are also restated in firestore.rules, which cannot import; src/config/reputation.mirror.test.ts fails the build if they drift. excludedUids: non-pilot accounts (the news-agent bot) that never earn reputation and show no signals.",
+  "excludedUids": ["dronehub-news"],
   "voteWeightByTrustLevel": { "0": 0.5, "1": 1, "2": 1, "3": 1 },
   "checkIn": { "windowHours": 2, "radiusMeters": 500 },
   "trust": { "level2MinCheckIns": 2 },

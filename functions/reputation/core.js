@@ -33,6 +33,10 @@ const round = (value, digits = 4) => {
   return Math.round(value * f) / f;
 };
 
+/** Non-pilot accounts (the news-agent bot) never earn reputation. */
+const EXCLUDED = new Set(CONFIG.excludedUids || []);
+const isExcluded = (uid) => EXCLUDED.has(uid);
+
 const ledgerRef = (db, kind, sourceId) => db.doc(`reputationLedger/${kind}_${sourceId}`);
 
 /** `{ stats: { [pillar]: patch } }` merged into users/{uid}. */
@@ -51,4 +55,4 @@ const recordLedger = (tx, db, kind, sourceId, entry) =>
     ...entry,
   });
 
-module.exports = { CONFIG, FieldValue, voteWeight, trustLevelOf, round, ledgerRef, statsPatch, recordLedger };
+module.exports = { CONFIG, FieldValue, voteWeight, trustLevelOf, round, ledgerRef, statsPatch, recordLedger, isExcluded };
