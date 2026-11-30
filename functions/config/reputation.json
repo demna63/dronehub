@@ -1,16 +1,109 @@
 {
-  "$comment": "Single source of truth for pilot reputation. Read by functions/ (require) and by the SPA via src/config/reputation.ts. Enums are also restated in firestore.rules, which cannot import; src/config/reputation.mirror.test.ts fails the build if they drift. excludedUids: non-pilot accounts (the news-agent bot) that never earn reputation and show no signals.",
-  "excludedUids": ["dronehub-news"],
-  "voteWeightByTrustLevel": { "0": 0.5, "1": 1, "2": 1, "3": 1 },
-  "checkIn": { "windowHours": 2, "radiusMeters": 500 },
-  "trust": { "level2MinCheckIns": 2 },
-  "recentWindowDays": 365,
-  "reviewRating": { "min": 1, "max": 5 },
-  "regions": [
-    "tbilisi", "adjara", "imereti", "kakheti", "kvemo-kartli", "shida-kartli",
-    "mtskheta-mtianeti", "samegrelo-zemo-svaneti", "samtskhe-javakheti", "guria",
-    "racha-lechkhumi-kvemo-svaneti", "outside-georgia"
+  "$comment": "Single source of truth for pilot reputation. Read by functions/ (require) and by the SPA via src/config/reputation.ts. Enums are also restated in firestore.rules, which cannot import; src/config/reputation.mirror.test.ts fails the build if they drift. excludedUids: non-pilot accounts (the news-agent bot) that never earn reputation and show no signals. fly: spots and group flights (enums restated in firestore.rules).",
+  "excludedUids": [
+    "dronehub-news"
   ],
-  "disciplines": ["freestyle", "cinewhoop", "long-range", "racing", "fixed-wing", "ardupilot-inav"],
-  "radioProtocols": ["elrs", "crossfire", "tracer", "ghost", "frsky", "flysky", "dji", "other"]
+  "voteWeightByTrustLevel": {
+    "0": 0.5,
+    "1": 1,
+    "2": 1,
+    "3": 1
+  },
+  "checkIn": {
+    "windowHours": 2,
+    "radiusMeters": 500
+  },
+  "trust": {
+    "level2MinCheckIns": 2
+  },
+  "recentWindowDays": 365,
+  "reviewRating": {
+    "min": 1,
+    "max": 5
+  },
+  "regions": [
+    "tbilisi",
+    "adjara",
+    "imereti",
+    "kakheti",
+    "kvemo-kartli",
+    "shida-kartli",
+    "mtskheta-mtianeti",
+    "samegrelo-zemo-svaneti",
+    "samtskhe-javakheti",
+    "guria",
+    "racha-lechkhumi-kvemo-svaneti",
+    "outside-georgia"
+  ],
+  "disciplines": [
+    "freestyle",
+    "cinewhoop",
+    "long-range",
+    "racing",
+    "fixed-wing",
+    "ardupilot-inav"
+  ],
+  "radioProtocols": [
+    "elrs",
+    "crossfire",
+    "tracer",
+    "ghost",
+    "frsky",
+    "flysky",
+    "dji",
+    "other"
+  ],
+  "fly": {
+    "spotTypes": [
+      "field",
+      "bando",
+      "mountain",
+      "urban",
+      "water",
+      "track",
+      "other"
+    ],
+    "spotHazards": [
+      "power-lines",
+      "trees",
+      "people",
+      "traffic",
+      "water",
+      "airport",
+      "birds",
+      "strong-wind"
+    ],
+    "spotPermissions": [
+      "public",
+      "ask-owner",
+      "private",
+      "unknown"
+    ],
+    "spotVisibility": [
+      "public",
+      "members"
+    ],
+    "spotModeration": [
+      "pending",
+      "approved",
+      "rejected"
+    ],
+    "spotMaxPhotos": 6,
+    "noteMaxLength": 1000,
+    "minTrustToPublishSpot": 1,
+    "minTrustToHostEvent": 1,
+    "eventLevels": [
+      "all",
+      "beginner",
+      "intermediate",
+      "advanced"
+    ],
+    "eventCapacity": {
+      "min": 2,
+      "max": 100
+    },
+    "eventMaxDurationHours": 12,
+    "eventMaxCoHosts": 3,
+    "timeZone": "Asia/Tbilisi"
+  }
 }

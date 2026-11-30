@@ -22,7 +22,15 @@ export const REPUTATION = {
   regions: raw.regions as readonly string[],
   disciplines: raw.disciplines as readonly string[],
   radioProtocols: raw.radioProtocols as readonly string[],
+  fly: raw.fly,
 } as const;
+
+export type SpotTypeId = (typeof raw.fly.spotTypes)[number];
+export type SpotHazardId = (typeof raw.fly.spotHazards)[number];
+export type SpotPermissionId = (typeof raw.fly.spotPermissions)[number];
+export type SpotVisibility = (typeof raw.fly.spotVisibility)[number];
+export type SpotModerationStatus = (typeof raw.fly.spotModeration)[number];
+export type EventLevelId = (typeof raw.fly.eventLevels)[number];
 
 export const isReputationExcluded = (uid: string | null | undefined): boolean =>
   Boolean(uid) && REPUTATION.excludedUids.includes(uid as string);
