@@ -185,10 +185,11 @@ const ListingPage: React.FC<ListingPageProps> = ({ currentUser, onLoginRequest }
   const isSeller = currentUser?.id === listing.sellerUid;
   const restriction = restrictionFor(listing.category);
   const lipo = listing.category === 'battery' ? MARKETPLACE_POLICY.shippingWarnings.lipo[language] : '';
+  // A migrated draft may still lack category/condition/region until the seller picks them.
   const facts: Array<[string, string]> = [
-    [t('listing_condition'), t(conditionKey(listing.condition))],
-    [t('listing_category'), t(categoryKey(listing.category))],
-    [t('listing_region'), t(regionKey(listing.region))],
+    ...(listing.condition ? [[t('listing_condition'), t(conditionKey(listing.condition))] as [string, string]] : []),
+    ...(listing.category ? [[t('listing_category'), t(categoryKey(listing.category))] as [string, string]] : []),
+    ...(listing.region ? [[t('listing_region'), t(regionKey(listing.region))] as [string, string]] : []),
     ...(listing.brand ? [[t('listing_brand'), listing.brand] as [string, string]] : []),
     ...(listing.model ? [[t('listing_model'), listing.model] as [string, string]] : []),
   ];

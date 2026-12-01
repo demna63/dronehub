@@ -30,7 +30,11 @@ const ListingCard: React.FC<{ listing: Listing; showStatus?: boolean }> = ({ lis
         </p>
         <h3 className="line-clamp-2 text-sm font-bold text-ink-2 group-hover:text-ink">{listing.title}</h3>
         <p className="mt-auto pt-1 text-xs text-ink-3">
-          {t(conditionKey(listing.condition))} · {t(categoryKey(listing.category))} · {t(regionKey(listing.region))}
+          {[
+            listing.condition && t(conditionKey(listing.condition)),
+            listing.category && t(categoryKey(listing.category)),
+            listing.region && t(regionKey(listing.region)),
+          ].filter(Boolean).join(' · ')}
         </p>
       </div>
     </Link>

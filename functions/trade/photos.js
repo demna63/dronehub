@@ -36,6 +36,18 @@ const downloadUrl = (bucketName, path, token) => {
   return `${host}/v0/b/${bucketName}/o/${encodeURIComponent(path)}?alt=media&token=${token}`;
 };
 
+/** Saves processed WebP bytes as a public listing photo; returns its path and URL. */
+const storeListingPhoto = async (bucket, uid, listingId, webp) => {
+  const path = `listings/${uid}/${listingId}/${Date.now()}_${crypto.randomBytes(4).toString('hex')}.webp`;
+  const token = crypto.randomUUID();
+  await bucket.file(path).save(webp, {
+    resumable: false,
+    contentType: 'image/webp',
+    metadata: { cacheControl: 'public, max-age=31536000, immutable', metadata: { firebaseStorageDownloadTokens: token } },
+  });
+  return { path, url: downloadUrl(bucket.name, path, token) };
+};
+
 /**
  * @param {FirebaseFirestore.Firestore} db
  * @param {import('@google-cloud/storage').Bucket} bucket
@@ -58,14 +70,7 @@ const handleListingUpload = async (db, bucket, object) => {
     let out;
     try { out = await processImage(input); } catch { return 'rejected'; } // not a decodable image
 
-    const path = `listings/${uid}/${listingId}/${Date.now()}_${crypto.randomBytes(4).toString('hex')}.webp`;
-    const token = crypto.randomUUID();
-    await bucket.file(path).save(out.data, {
-      resumable: false,
-      contentType: 'image/webp',
-      metadata: { cacheControl: 'public, max-age=31536000, immutable', metadata: { firebaseStorageDownloadTokens: token } },
-    });
-    const url = downloadUrl(bucket.name, path, token);
+    const { path, url } = await storeListingPhoto(bucket, uid, listingId, out.data);
 
     const added = await db.runTransaction(async (tx) => {
       const fresh = await tx.get(listingRef);
@@ -105,4 +110,4 @@ const removeListingPhoto = async (db, bucket, { uid, listingId, index }) => {
   return { removed: true };
 };
 
-module.exports = { processImage, handleListingUpload, removeListingPhoto, INBOX };
+module.exports = { processImage, storeListingPhoto, handleListingUpload, removeListingPhoto, INBOX };

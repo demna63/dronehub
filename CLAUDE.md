@@ -42,6 +42,13 @@ does not exist yet.
 - `functions/config/reputation.json` — the ONE place for vote weights, check-in window/radius,
   trust thresholds and the region/discipline/protocol enums (SPA reads it via
   `src/config/reputation.ts`)
+- `functions/trade/` — TRADE classifieds: `policy.js` (gate, limits), `listings.js`
+  (`saveListing`, `listingAction`, `expireListings`), `photos.js` (EXIF strip),
+  `dealMachine.js` + `deals.js` (`dealAction`), `threads.js` (`startThread`,
+  `onThreadMessageCreated`), `reports.js` (`onReportCreated`, `moderateListing`),
+  `migrate.js` (one-off, via `scripts/migrate-trade.mjs`)
+- `functions/config/marketplace-policy.json` — owner-written policy (prohibited /
+  restricted categories, LiPo warning, terms); `marketplace.json` — limits and mechanics
 - `functions/postMeta.js` — per-post `<head>` for posts created since the last deploy, and a
   real 404 for unknown post ids
 - `build/seoPrerender.ts` — Vite plugin: writes `dist/<path>/index.html` per sitemap URL,
@@ -132,5 +139,19 @@ the build. CI runs `lint` and `test` on every PR.
   credited); nobody rates or votes on their own content; news posts (`newsPosts` config) never
   move stats. Tunes are text/plain ≤200 KB in `builds/{uid}/{buildId}/tunes/`, shown as text only.
   `droneBuilds` is retired (read-only); `scripts/migrate-learn.mjs` moves it.
+- **TRADE classifieds (`listings/*`).** Every listing write is a callable
+  (`saveListing`, `listingAction`, photo pipeline); rules refuse client writes, and
+  no `marketplace` post can be created any more. Creating/publishing is gated twice:
+  `marketplace-policy.json` `reviewed: true` AND `config/marketplace.listingsEnabled`
+  (`scripts/set-marketplace.mjs`, refuses while unreviewed). Legal/policy text is the
+  owner's — never write it. Limits (active listings, new threads/day by trust) live in
+  `marketplace.json` and are counted inside transactions. Deal transitions go only
+  through `dealAction` (state machine in `functions/trade/dealMachine.js`, tests cover
+  every allowed and refused move); accept reserves the listing, both confirmations
+  sell it, contact opens only for accepted/completed deals. Photos enter a write-only
+  inbox (`listing-uploads/`); the server re-encodes to metadata-free WebP ≤1600 px and
+  deletes the original. Threads: `threads/{listingId}_{buyerUid}`, participants only;
+  a client may write messages and reset only its own unread. Reports have the fixed id
+  `${type}_${target}_${reporter}`; 3 distinct reports hide a listing for moderators.
 - **No `alert()` / `window.confirm()`.** Use `useToast()` and the inline two-step
   confirm pattern (see `CommentBody.tsx`).
