@@ -3,6 +3,8 @@ import { createWriteStream, existsSync } from 'fs';
 import { resolve } from 'path';
 
 const BASE_URL = 'https://dronehub.ge';
+// Generated on every build and gitignored: a tracked copy changed on every
+// build and blocked `git pull`. The local copy doubles as the offline fallback.
 const OUTPUT = resolve('./public/sitemap.xml');
 
 // 1. სტატიკური გვერდები
@@ -85,6 +87,7 @@ async function generateSitemap() {
       console.warn(`⚠️ პოსტები ვერ წამოვიღე (${err.message}) — public/sitemap.xml უცვლელი დარჩა.`);
       return;
     }
+    console.warn(`⚠️ პოსტები ვერ წამოვიღე (${err.message}) და წინა sitemap არ არსებობს — sitemap მხოლოდ სტატიკური გვერდებით შეიქმნება.`);
   }
 
   // Posts are user content in their author's language: one URL each, no
