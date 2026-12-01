@@ -64,6 +64,24 @@ service firebase.storage {
         && underSize(10);
     }
 
+    // LEARN builds: one folder per pilot and build. Photos are images up to
+    // 5 MB; tunes are CLI / VTX-table text up to 200 KB, shown only as text.
+    // The owner may replace or remove their own files.
+    match /builds/{userId}/{buildId}/photos/{fileName} {
+      allow read: if true;
+      allow create, update: if isAuthenticated() && request.auth.uid == userId
+        && isImage() && request.resource.size <= 5 * 1024 * 1024;
+      allow delete: if isAuthenticated() && request.auth.uid == userId;
+    }
+
+    match /builds/{userId}/{buildId}/tunes/{fileName} {
+      allow read: if true;
+      allow create, update: if isAuthenticated() && request.auth.uid == userId
+        && request.resource.contentType.matches('text/plain(;.*)?')
+        && request.resource.size <= 200 * 1024;
+      allow delete: if isAuthenticated() && request.auth.uid == userId;
+    }
+
     match /{allPaths=**} {
       allow read, write: if false;
     }

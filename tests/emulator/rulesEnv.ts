@@ -17,12 +17,18 @@ export const PROJECT_ID = 'demo-dronehub';
  */
 export const createRulesEnv = (): Promise<RulesTestEnvironment> => {
   const [host, port] = (process.env.FIRESTORE_EMULATOR_HOST ?? '127.0.0.1:8080').split(':');
+  const [sHost, sPort] = (process.env.FIREBASE_STORAGE_EMULATOR_HOST ?? '127.0.0.1:9199').split(':');
   return initializeTestEnvironment({
     projectId: PROJECT_ID,
     firestore: {
       rules: readFileSync(resolve(__dirname, '../../firestore.rules'), 'utf8'),
       host,
       port: Number(port),
+    },
+    storage: {
+      rules: readFileSync(resolve(__dirname, '../../storage.rules'), 'utf8'),
+      host: sHost,
+      port: Number(sPort),
     },
   });
 };

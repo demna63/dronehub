@@ -387,6 +387,56 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // ---- LEARN: builds -----------------------------------------------------
+    // Shape of `spec` is BuildSpec v1 (src/contracts/buildSpec.ts). The rules
+    // check its frame; the client validator and the counting trigger check the
+    // rest — an invalid part or photo is stored but never counted.
+    function buildFields() {
+      return ['ownerUid', 'title', 'description', 'lang', 'discipline', 'photos', 'spec',
+              'parts', 'tunes', 'visibility', 'status', 'createdAt', 'updatedAt'];
+    }
+
+    function buildDocumentOk() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(buildFields())
+        && d.title is string && d.title.size() > 0 && d.title.size() <= 120
+        && withinSize('description', 5000)
+        && d.lang in ['ka', 'en']
+        && (!('discipline' in d) || d.discipline in disciplineIds())
+        && d.visibility in ['public', 'unlisted']
+        && d.status in ['draft', 'published']
+        && (!('photos' in d) || (d.photos is list && d.photos.size() <= 10))
+        && (!('parts' in d) || (d.parts is list && d.parts.size() <= 40))
+        && (!('tunes' in d) || (d.tunes is list && d.tunes.size() <= 10))
+        && (!('spec' in d) || (d.spec is map && d.spec.v == 1
+              && d.spec.firmware in ['betaflight', 'inav']
+              && d.spec.frame is map && d.spec.motor is map
+              && d.spec.prop is map && d.spec.battery is map));
+    }
+
+    function buildVisibleToAll(b) {
+      return b.status == 'published';
+    }
+
+    match /builds/{buildId} {
+      // A published build is readable by link (public or unlisted); only
+      // public ones may be listed, so unlisted builds stay off every list.
+      allow get: if buildVisibleToAll(resource.data)
+        || isOwner(resource.data.ownerUid) || isModerator() || isAdmin();
+      allow list: if (resource.data.status == 'published' && resource.data.visibility == 'public')
+        || isOwner(resource.data.ownerUid) || isModerator() || isAdmin();
+      allow create: if isAuthenticated()
+        && !isRestricted()
+        && request.resource.data.ownerUid == request.auth.uid
+        && buildDocumentOk();
+      allow update: if isAuthenticated()
+        && !isRestricted()
+        && resource.data.ownerUid == request.auth.uid
+        && request.resource.data.ownerUid == resource.data.ownerUid
+        && buildDocumentOk();
+      allow delete: if isOwner(resource.data.ownerUid) || isModerator() || isAdmin();
+    }
+
     match /droneBuilds/{buildId} {
       allow read: if true;
       allow create: if isAuthenticated()
