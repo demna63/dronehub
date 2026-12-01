@@ -161,7 +161,7 @@ const AppRoutes: React.FC<AppRoutesProps> = ({
   useEffect(() => { scrollAppToTop(); }, [location.pathname]);
 
   return (
-    <ErrorBoundary>
+    <ErrorBoundary resetKey={location.pathname}>
       <PageMeta />
       <Suspense fallback={<RouteFallback />}>
         <Routes>

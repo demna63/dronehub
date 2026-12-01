@@ -1,9 +1,15 @@
 
 import React, { ErrorInfo, ReactNode } from 'react';
+import { SatelliteDish } from 'lucide-react';
 import { useLanguage } from '../contexts/useLanguage';
 
 interface Props {
   children?: ReactNode;
+  /**
+   * When this changes (the route path), a caught error is cleared, so one
+   * crashing page does not leave every other page showing the fallback.
+   */
+  resetKey?: string;
 }
 
 interface State {
@@ -23,7 +29,7 @@ const ErrorFallback: React.FC = () => {
   const { t } = useLanguage();
   return (
     <div className="flex flex-col items-center justify-center py-40 bg-surface/30 border border-white/5 rounded-2xl text-center">
-      <div className="text-6xl mb-6">🛰️</div>
+      <SatelliteDish size={48} className="mb-6 text-ink-3" aria-hidden="true" />
       <h2 className="text-2xl font-extrabold text-white mb-4">{t('error_title')}</h2>
       <p className="text-ink-3 max-w-sm mx-auto mb-8 font-medium">
         {t('error_body')}
@@ -56,6 +62,10 @@ class ErrorBoundary extends React.Component<Props, State> {
   public componentDidCatch(error: Error, errorInfo: ErrorInfo) {
     // Log the error to the console for debugging purposes.
     console.error("Uncaught error:", error, errorInfo);
+  }
+
+  public componentDidUpdate(prev: Props) {
+    if (this.state.hasError && prev.resetKey !== this.props.resetKey) this.setState({ hasError: false });
   }
 
   // Render method correctly accesses this.state and this.props inherited from the Component class.
