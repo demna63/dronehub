@@ -116,5 +116,13 @@ the build. CI runs `lint` and `test` on every PR.
 - **Emulator tests**: `npm run test:emulator` (JDK 21) runs `tests/emulator/**` — rules and
   the function handlers against the Firestore emulator under `demo-dronehub`. CI runs it in
   `.github/workflows/emulator-tests.yml`.
+- **FLY spots/events.** Spot `geohash` is written only by `onSpotWritten`; trust 1+ publishes,
+  trust 0 → `moderationStatus: 'pending'`; restricted accounts create nothing. RSVPs, waitlist,
+  check-ins and completion are callables (`rsvpToEvent`, `checkInToEvent`, `confirmAttendance`,
+  `completeEvent`, hourly `completeFinishedEvents`); clients never write `events/*/rsvps`.
+  `eventsHosted` moves only for a completed flight with ≥2 verified check-ins (host excluded).
+  Check-in coordinates are compared and dropped. Flight times are Asia/Tbilisi
+  (`src/utils/tbilisiTime.ts`). Trust 1 = verified phone (`confirmPhoneVerification`).
+  Legacy data: `scripts/migrate-fly.mjs` (apply before deploying the rules).
 - **No `alert()` / `window.confirm()`.** Use `useToast()` and the inline two-step
   confirm pattern (see `CommentBody.tsx`).
