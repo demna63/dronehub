@@ -82,7 +82,7 @@ const BuildPage: React.FC<{ currentUser: User | null }> = ({ currentUser }) => {
         <section aria-labelledby="build-spec" className="space-y-3 rounded-2xl border border-line bg-surface p-5">
           <h2 id="build-spec" className="text-base font-extrabold text-ink">{t('build_spec_title')}</h2>
           <BuildSpecTable spec={build.spec} />
-          <ToolDeepLinks spec={build.spec} />
+          <ToolDeepLinks spec={build.spec} buildId={buildId} />
         </section>
       )}
 

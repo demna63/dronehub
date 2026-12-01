@@ -61,6 +61,16 @@ describe('ToolDeepLinks', () => {
     expect(screen.getByRole('link', { name: /VTX generator/ }).getAttribute('href')).toMatch(/^https:\/\/vtx-dronehub\.web\.app\/#build=/);
   });
 
+  it('adds &return= to the build page for the PID calculator only', () => {
+    wrap(<ToolDeepLinks spec={spec} buildId="b 1" flags={{ pid: true, vtx: true }} />);
+    const pid = screen.getByRole('link', { name: /PID calculator/ }).getAttribute('href')!;
+    expect(pid).toMatch(/^https:\/\/pid-dronehub\.ge\/#build=[A-Za-z0-9_-]+&return=/);
+    const ret = decodeURIComponent(/&return=([^&]*)$/.exec(pid)![1]);
+    expect(ret).toBe('https://dronehub.ge/builds/b%201');
+    expect(new URL(ret).origin).toBe('https://dronehub.ge');
+    expect(screen.getByRole('link', { name: /VTX generator/ }).getAttribute('href')).not.toContain('return=');
+  });
+
   it('is off in the shipped config', async () => {
     const { FEATURE_FLAGS } = await import('../../config/featureFlags');
     expect(FEATURE_FLAGS).toEqual({ buildSpecDeepLinkPid: false, buildSpecDeepLinkVtx: false });

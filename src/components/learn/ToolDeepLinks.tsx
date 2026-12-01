@@ -3,9 +3,12 @@ import { ExternalLink } from 'lucide-react';
 import { useLanguage } from '../../contexts/useLanguage';
 import { FEATURE_FLAGS } from '../../config/featureFlags';
 import { buildSpecDeepLink, type BuildSpecV1 } from '../../contracts/buildSpec';
+import { pidDeepLink } from './toolLinks';
 
 interface ToolDeepLinksProps {
   spec: BuildSpecV1;
+  /** The build's id: the PID calculator offers "Back to build" to this page. */
+  buildId?: string;
   /** Overridable for tests; production reads src/config/featureFlags.ts. */
   flags?: { pid: boolean; vtx: boolean };
 }
@@ -14,7 +17,7 @@ interface ToolDeepLinksProps {
  * "Open in PID calculator / VTX generator" with the build pre-filled. Hidden
  * while the tools do not read #build= yet (docs/buildspec-integration.md).
  */
-const ToolDeepLinks: React.FC<ToolDeepLinksProps> = ({ spec, flags }) => {
+const ToolDeepLinks: React.FC<ToolDeepLinksProps> = ({ spec, buildId, flags }) => {
   const { t } = useLanguage();
   const on = flags ?? { pid: FEATURE_FLAGS.buildSpecDeepLinkPid, vtx: FEATURE_FLAGS.buildSpecDeepLinkVtx };
   if (!on.pid && !on.vtx) return null;
@@ -22,7 +25,7 @@ const ToolDeepLinks: React.FC<ToolDeepLinksProps> = ({ spec, flags }) => {
   return (
     <div className="flex flex-wrap gap-2">
       {on.pid && (
-        <a href={buildSpecDeepLink('pid', spec)} target="_blank" rel="noopener noreferrer" className={btn}>
+        <a href={pidDeepLink(spec, buildId)} target="_blank" rel="noopener noreferrer" className={btn}>
           {t('build_open_pid')} <ExternalLink size={14} aria-hidden="true" />
         </a>
       )}
