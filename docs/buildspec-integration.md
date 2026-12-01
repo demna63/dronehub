@@ -11,7 +11,7 @@ add. It is a separate task — nothing here changes those repos.
 |---|---|---|
 | Firebase project | `dronehub-pid-calc` (separate) | `vtx-dronehub` (separate) |
 | Reads URL params | `?tune=<base64 JSON>` — its own share format: `prop, weight, style, batt, quality, payload, pwm, master, d, ff, i`; asks before applying | nothing |
-| Reads `#build=` | no | no |
+| Reads `#build=` | yes, in code (`src/features/buildSpecImport.ts`), not yet deployed | no |
 
 Until a tool reads `#build=`, its button on dronehub.ge stays off:
 `src/config/featureFlags.ts` → `buildSpecDeepLinkPid`, `buildSpecDeepLinkVtx`.
@@ -87,6 +87,14 @@ Bounds are in `LIMITS` in the same file; `validateBuildSpec` enforces them.
 dronehub.ge accepts the tool's output pasted or uploaded as text on the build
 (`tunes[]`: `pid-cli` or `vtx-table`, ≤ 200 KB, `text/plain`). It is stored and
 shown as text only. A tool can help by offering "Copy CLI" / "Download .txt".
+
+### Back to the build (PID calculator)
+
+The PID link also carries `&return=<encoded https://dronehub.ge/builds/<id>>`
+(added in `ToolDeepLinks.tsx`, not in the copied contract). pid-dronehub.ge
+shows "Back to build" only when `return` parses to exactly that origin with a
+`/builds/` path; the CLI itself never travels in a URL — the pilot copies it
+and pastes it on the build.
 
 ## Turning the buttons on
 
