@@ -124,5 +124,13 @@ the build. CI runs `lint` and `test` on every PR.
   Check-in coordinates are compared and dropped. Flight times are Asia/Tbilisi
   (`src/utils/tbilisiTime.ts`). Trust 1 = verified phone (`confirmPhoneVerification`).
   Legacy data: `scripts/migrate-fly.mjs` (apply before deploying the rules).
+- **LEARN builds/Q&A.** `src/contracts/buildSpec.ts` (BuildSpec v1) and
+  `src/contracts/partsTaxonomy.ts` are self-contained contracts — no PID/filter/VTX logic ever
+  lives in this repo; the tools get a `#build=` deep link (flags in `src/config/featureFlags.ts`,
+  `docs/buildspec-integration.md`). `stats.learn.builds` moves only via `onLearnBuildWritten`
+  (public + ≥3 parts + ≥1 photo); `acceptedAnswers` only via `acceptAnswer` (own answer never
+  credited); nobody rates or votes on their own content; news posts (`newsPosts` config) never
+  move stats. Tunes are text/plain ≤200 KB in `builds/{uid}/{buildId}/tunes/`, shown as text only.
+  `droneBuilds` is retired (read-only); `scripts/migrate-learn.mjs` moves it.
 - **No `alert()` / `window.confirm()`.** Use `useToast()` and the inline two-step
   confirm pattern (see `CommentBody.tsx`).

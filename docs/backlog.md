@@ -1,4 +1,6 @@
-# Backlog — FLY (spots + group flights)
+# Backlog
+
+# FLY (spots + group flights)
 
 Out of scope for the first FLY release. Each item notes what it would build on.
 
@@ -30,3 +32,30 @@ then every spot and event shows the neutral airspace notice and links
 - Moderator view of rejected spots, and a reason sent back to the author.
 - Event edit of capacity once nobody is on the waitlist (needs a callable that
   re-checks capacity in the same transaction as the RSVPs).
+
+# LEARN (builds, Q&A)
+
+## Full-text search
+Questions and builds by text (Algolia / Typesense or Firestore extensions).
+Today: tag / discipline / status filters only.
+
+## Parts catalogue and prices
+Brand/model are free text, normalised (trim, whitespace). A catalogue would
+map them to canonical parts; TRADE classifieds will share the same taxonomy
+(`src/contracts/partsTaxonomy.ts`).
+
+## Translating user content
+Builds and questions show their original language (`lang`). No machine
+translation of user content at this stage.
+
+## Blackbox upload / analysis
+Belongs to the PID calculator (pid-dronehub.ge), not dronehub.ge.
+
+## Build fork / clone
+"Start from this build" copying spec and parts.
+
+## Smaller follow-ups
+- Tool repos read `#build=` (docs/buildspec-integration.md), then flip the flags.
+- Delete the retired `droneBuilds` documents once the migration is verified.
+- Optional: remove the 16 self-ratings that predate the no-self-rating rule and
+  recompute those posts' scores (production data change — needs approval).
