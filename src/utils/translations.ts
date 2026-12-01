@@ -1410,6 +1410,7 @@ export const translations = {
     'frame_type_racing': 'Racing',
     'frame_type_x-class': 'X-Class',
     'frame_type_other': 'სხვა',
+    'rating_own_post': 'საკუთარ შინაარსს ვერ შეაფასებ. აქ ჩანს სხვების შეფასებების საშუალო.',
   },
   
   en: {
@@ -2801,5 +2802,6 @@ export const translations = {
     'frame_type_racing': 'Racing',
     'frame_type_x-class': 'X-Class',
     'frame_type_other': 'Other',
+    'rating_own_post': 'You can\'t rate your own content. This shows the average of other members\' ratings.',
   }
 };

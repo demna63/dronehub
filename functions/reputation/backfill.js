@@ -86,9 +86,10 @@ const planBackfill = async (db) => {
     if (!postRef || postRef.parent.id !== 'posts') continue;
     if (!posts.has(postRef.id)) {
       const p = await postRef.get();
-      posts.set(postRef.id, p.exists ? p.get('authorId') : null);
+      posts.set(postRef.id, p.exists ? p.data() : null);
     }
-    const authorUid = posts.get(postRef.id);
+    const post = posts.get(postRef.id);
+    const authorUid = post ? post.authorId : null;
     const vote = v.data();
     const raterUid = v.id;
     if (!authorUid) { skipped.votesOnMissingPosts += 1; continue; }
@@ -98,6 +99,7 @@ const planBackfill = async (db) => {
       authorUid,
       raterData: users.get(raterUid) || null,
       axes: { utility: Number(vote.utility), skill: Number(vote.skill), vision: Number(vote.vision) },
+      post,
     });
     if (!rep.counted) skipped.selfRatings += 1;
     voteUpdates.push({ path: v.ref.path, rep, postAuthorId: authorUid, before: pick(vote, ['rep', 'postAuthorId']) });

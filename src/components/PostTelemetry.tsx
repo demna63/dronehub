@@ -23,6 +23,8 @@ export interface PostTelemetryProps {
   /** False when nobody is signed in: opening asks them to log in instead. */
   canRate?: boolean;
   onRequireLogin?: () => void;
+  /** The caller wrote this post: they see the averages but cannot rate it. */
+  isOwnPost?: boolean;
   /** Render already expanded. */
   defaultOpen?: boolean;
 }
@@ -59,6 +61,7 @@ const PostTelemetry: React.FC<PostTelemetryProps> = ({
   isLoadingVote = false,
   canRate = true,
   onRequireLogin,
+  isOwnPost = false,
   defaultOpen = false,
 }) => {
   const { t } = useLanguage();
@@ -164,7 +167,10 @@ const PostTelemetry: React.FC<PostTelemetryProps> = ({
         />
       </button>
 
-      {isOpen && (
+      {isOpen && isOwnPost && (
+        <p className="mt-2 rounded-[10px] border border-line bg-bg px-3 py-2 text-xs text-ink-3">{t('rating_own_post')}</p>
+      )}
+      {isOpen && !isOwnPost && (
         <div
           onClick={(event) => event.stopPropagation()}
           className="mt-2 bg-bg border border-white/10 rounded-[10px] p-3 duration-200"

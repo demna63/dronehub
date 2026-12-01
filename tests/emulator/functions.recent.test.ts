@@ -69,11 +69,11 @@ describe('every counting transaction leaves a dated ledger entry', () => {
     expect((await recentOf('bob', 'fly')).eventsHosted).toBe(1);
   });
 
-  it('a re-rate replaces the vote entry; a self-rating leaves none', async () => {
+  it('a re-rate replaces the vote entry; a refused self-rating leaves none', async () => {
     await adminDb.doc('posts/p1').set({ authorId: 'alice', telemetry: { utility: 0, skill: 0, vision: 0, count: 0 }, telemetryScore: 50 });
     await applyRating(adminDb, 'bob', 'p1', { utility: 20, skill: 20, vision: 20 });
     await applyRating(adminDb, 'bob', 'p1', { utility: 100, skill: 100, vision: 100 });
-    await applyRating(adminDb, 'alice', 'p1', { utility: 100, skill: 100, vision: 100 });
+    await expect(applyRating(adminDb, 'alice', 'p1', { utility: 100, skill: 100, vision: 100 })).rejects.toThrow('own-content');
     const votes = (await adminDb.collection('reputationLedger').where('kind', '==', 'vote').get()).docs;
     expect(votes).toHaveLength(1);
     expect(votes[0].get('mean')).toBe(100);

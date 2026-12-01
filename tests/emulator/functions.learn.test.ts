@@ -128,11 +128,26 @@ describe('weighted post score', () => {
     expect((await adminDb.doc('posts/p1').get()).get('telemetry.count')).toBe(1);
   });
 
-  it("rating your own post does not move your reputation", async () => {
-    await rate('author', 5);
+  it('rating your own post is refused and records nothing', async () => {
+    let reason: string | undefined;
+    try { await rate('author', 5); } catch (e) { reason = (e as { details?: { reason?: string } }).details?.reason; }
+    expect(reason).toBe('own-content');
     expect((await userStats('author')).learn?.postScoreCount ?? 0).toBe(0);
-    // ...though the post's own rating still records it, as before.
-    expect((await adminDb.doc('posts/p1').get()).get('telemetry.count')).toBe(1);
+    expect((await adminDb.doc('posts/p1').get()).get('telemetry.count')).toBe(0);
+    expect((await adminDb.doc('posts/p1/votes/author').get()).exists).toBe(false);
+  });
+
+  it.each([
+    ['by the agent account', { authorId: 'dronehub-news' }],
+    ['by source: news-agent', { authorId: 'author', source: 'news-agent' }],
+    ['by type: news', { authorId: 'author', type: 'news' }],
+  ])('a news post (%s) keeps its rating but moves nobody\'s stats', async (_l, fields) => {
+    await adminDb.doc('posts/n1').set({ title: 'n', telemetry: { utility: 0, skill: 0, vision: 0, count: 0 }, telemetryScore: 50, ...fields });
+    await applyRating(adminDb, 'trusted', 'n1', { utility: 100, skill: 100, vision: 100 });
+    await applyRating(adminDb, 'trusted', 'n1', { utility: 100, skill: 100, vision: 100 }); // delivered twice
+    expect((await adminDb.doc('posts/n1').get()).get('telemetry.count')).toBe(1);
+    expect((await userStats('author')).learn?.postScoreCount ?? 0).toBe(0);
+    expect((await adminDb.doc('users/dronehub-news').get()).exists).toBe(false);
   });
 
   it('the weight is fixed at vote time: a later trust change cannot skew a re-rate', async () => {

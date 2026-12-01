@@ -1,7 +1,7 @@
 /**
  * LEARN pillar: hangar builds and the weighted score of a pilot's posts.
  */
-const { FieldValue, voteWeight, trustLevelOf, round, ledgerRef, statsPatch, isExcluded } = require('./core');
+const { FieldValue, voteWeight, trustLevelOf, round, ledgerRef, statsPatch, isExcluded, isNewsPost } = require('./core');
 
 const STAR_STEP = 20; // 0–100 rating scale → 1–5 stars (mirrors src/utils/telemetry.ts)
 
@@ -84,10 +84,10 @@ const syncBuild = (db, buildId) =>
  * One vote's contribution to its post author's reputation.
  * A vote on your own post does not count toward your own reputation.
  */
-const voteContribution = ({ raterUid, authorUid, raterData, axes }) => {
+const voteContribution = ({ raterUid, authorUid, raterData, axes, post = null }) => {
   const mean = (axes.utility + axes.skill + axes.vision) / 3;
   return {
-    counted: Boolean(authorUid) && raterUid !== authorUid && !isExcluded(authorUid),
+    counted: Boolean(authorUid) && raterUid !== authorUid && !isExcluded(authorUid) && !isNewsPost(post),
     weight: voteWeight(trustLevelOf(raterData)),
     mean: round(mean, 2),
   };

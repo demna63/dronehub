@@ -232,6 +232,7 @@ const PostCard: React.FC<PostCardProps> = ({
           currentUserVote={userVote ?? null}
           isLoadingVote={isLoadingVote}
           canRate={Boolean(currentUser)}
+          isOwnPost={Boolean(currentUser) && currentUser?.id === post.authorId}
           onRequireLogin={onLoginClick}
         />
 

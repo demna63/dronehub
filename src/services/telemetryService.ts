@@ -59,7 +59,9 @@ const describeFailure = (error: unknown): string => {
     case 'functions/unauthenticated':
       return 'rating_needs_auth';
     case 'functions/permission-denied':
-      return 'rating_not_allowed';
+      return (error as { details?: { reason?: string } })?.details?.reason === 'own-content'
+        ? 'rating_own_post'
+        : 'rating_not_allowed';
     case 'functions/deadline-exceeded':
       return 'rating_timeout';
     default:
