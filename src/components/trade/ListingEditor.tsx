@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useLanguage } from '../../contexts/useLanguage';
 import { useToast } from '../../contexts/useToast';
 import { LISTING_CATEGORIES } from '../../contracts/listingCategories';
@@ -99,6 +99,17 @@ const ListingEditor: React.FC<ListingEditorProps> = ({ currentUser, authPending,
   const [uploading, setUploading] = useState(0);
   const loadedFor = useRef<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  const photosRef = useRef<HTMLElement>(null);
+  const location = useLocation();
+  // Set when a new draft was just saved: bring the seller straight to the photos.
+  const focusPhotos = (location.state as { focusPhotos?: boolean } | null)?.focusPhotos === true;
+  const listingLoaded = Boolean(listing);
+  useEffect(() => {
+    if (!focusPhotos || !listingLoaded || !photosRef.current) return;
+    photosRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    photosRef.current.focus({ preventScroll: true });
+    navigate(location.pathname + location.search, { replace: true, state: null });
+  }, [focusPhotos, listingLoaded, navigate, location.pathname, location.search]);
 
   // Live listing: photos arrive from the server pipeline a few seconds after upload.
   useEffect(() => {
@@ -156,9 +167,9 @@ const ListingEditor: React.FC<ListingEditorProps> = ({ currentUser, authPending,
     setBusy(true);
     try {
       const result = await saveListing(fields, { accepted: true, policyVersion: MARKETPLACE_POLICY.version }, listingId);
-      showToast(t(result.status === 'pending-review' ? 'listing_sent_to_review' : 'listing_saved'), 'success');
+      showToast(t(result.status === 'pending-review' ? 'listing_sent_to_review' : listingId ? 'listing_saved' : 'listing_saved_add_photos'), 'success');
       setDeclared(false);
-      if (!listingId) navigate(`/market/listing/${result.listingId}/edit`, { replace: true });
+      if (!listingId) navigate(`/market/listing/${result.listingId}/edit`, { replace: true, state: { focusPhotos: true } });
     } catch (error) {
       showToast(t(listingErrorKey(error)), 'error');
     } finally {
@@ -296,8 +307,15 @@ const ListingEditor: React.FC<ListingEditorProps> = ({ currentUser, authPending,
         </div>
       </form>
 
+      {!listingId && (
+        <section aria-labelledby="listing-photos-later" className={`${CARD} space-y-2 p-5`}>
+          <h2 id="listing-photos-later" className="text-base font-extrabold text-ink">{t('listing_photos')}</h2>
+          <p className="text-sm text-ink-2">{t('listing_photos_after_save')}</p>
+        </section>
+      )}
+
       {listingId && listing && (
-        <section aria-labelledby="listing-photos" className={`${CARD} space-y-3 p-5`}>
+        <section ref={photosRef} tabIndex={-1} aria-labelledby="listing-photos" className={`${CARD} space-y-3 p-5 focus:outline-none`}>
           <div className="flex items-center justify-between">
             <h2 id="listing-photos" className="text-base font-extrabold text-ink">{t('listing_photos')}</h2>
             <span className="text-xs tabular-nums text-ink-3">{photos.length} / {L.maxPhotos}</span>

@@ -112,3 +112,13 @@ describe('MarketplaceRulesPage', () => {
     for (const a of links) expect(a.getAttribute('rel')).toBe('noopener noreferrer');
   });
 });
+
+describe('ListingEditor (new)', () => {
+  it('tells the seller that photos come right after saving the draft', async () => {
+    vi.doMock('../../services/buildsService', () => ({ getBuild: vi.fn() }));
+    const { default: Editor } = await import('./ListingEditor');
+    wrap(<Routes><Route path="/market/new" element={<Editor currentUser={user('seller')} onLoginRequest={() => undefined} />} /></Routes>, '/market/new');
+    expect(await screen.findByText(/You add photos after saving the draft/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save as draft' })).toBeDisabled(); // empty form, no declaration
+  });
+});
