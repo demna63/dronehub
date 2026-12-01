@@ -419,6 +419,23 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // ---- TRADE: listings ------------------------------------------------------
+    // Written only by the saveListing / listingAction callables and the photo
+    // pipeline (policy gate, per-trust limits, lifecycle in one transaction).
+    // Live and sold listings are public; drafts, expired and removed ones are
+    // the seller's (and moderators').
+    function listingPublic(l) {
+      return l.status in ['active', 'reserved', 'sold'];
+    }
+
+    match /listings/{listingId} {
+      allow get: if listingPublic(resource.data)
+        || isOwner(resource.data.sellerUid) || isModerator() || isAdmin();
+      allow list: if listingPublic(resource.data)
+        || isOwner(resource.data.sellerUid) || isModerator() || isAdmin();
+      allow write: if false;
+    }
+
     // ---- LEARN: builds -----------------------------------------------------
     // Shape of `spec` is BuildSpec v1 (src/contracts/buildSpec.ts). The rules
     // check its frame; the client validator and the counting trigger check the

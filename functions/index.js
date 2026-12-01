@@ -16,6 +16,7 @@ const rsvp = require('./fly/rsvp');
 const spotGeo = require('./fly/spotGeo');
 const qa = require('./reputation/qa');
 const deals = require('./trade/deals');
+const listings = require('./trade/listings');
 const { getAuth } = require('firebase-admin/auth');
 const { onSchedule } = require('firebase-functions/v2/scheduler');
 const { TELEMETRY, clampRating, applyRating } = require('./rating');
@@ -281,6 +282,30 @@ exports.dealAction = onCall({ region: 'us-central1', cors: true }, (request) => 
   if (typeof action !== 'string') throw new HttpsError('invalid-argument', 'action is required.');
   return deals.dealAction(db, { uid, action, listingId, dealId });
 });
+
+// TRADE — listings (functions/trade/listings.js). Clients never write listings.
+exports.saveListing = onCall({ region: 'us-central1', cors: true }, (request) => {
+  const uid = request.auth && request.auth.uid;
+  if (!uid) throw new HttpsError('unauthenticated', 'Sign in.');
+  const { listingId, fields } = request.data || {};
+  if (listingId !== undefined && listingId !== null && (typeof listingId !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(listingId))) {
+    throw new HttpsError('invalid-argument', 'bad-listingId');
+  }
+  return listings.saveListing(db, { uid, listingId: listingId || null, fields });
+});
+
+exports.listingAction = onCall({ region: 'us-central1', cors: true }, (request) => {
+  const uid = request.auth && request.auth.uid;
+  if (!uid) throw new HttpsError('unauthenticated', 'Sign in.');
+  const { listingId, action } = request.data || {};
+  if (typeof listingId !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(listingId)) throw new HttpsError('invalid-argument', 'bad-listingId');
+  return listings.listingAction(db, { uid, listingId, action });
+});
+
+exports.expireListings = onSchedule(
+  { schedule: 'every 60 minutes', timeZone: 'Asia/Tbilisi', region: FIRESTORE_REGION, timeoutSeconds: 300 },
+  async () => { console.log('expireListings', await listings.expireListings(db)); },
+);
 
 // =============================================================================
 // LEARN — Q&A (functions/reputation/qa.js)
