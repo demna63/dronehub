@@ -1,5 +1,5 @@
 import React from 'react';
-import { Bookmark, CalendarDays, Flag, Handshake, Inbox, MessageSquare, Scale, Shield, Store, UserCircle, Users, Wrench, HelpCircle } from 'lucide-react';
+import { Bookmark, CalendarDays, Flag, Handshake, Inbox, MessageSquare, Scale, ScrollText, Shield, Store, UserCircle, Users, Wrench, HelpCircle } from 'lucide-react';
 import { User } from '../types';
 import { useLanguage } from '../contexts/useLanguage';
 import { isUserAdmin } from '../utils/authUtils';
@@ -80,6 +80,7 @@ const Sidebar: React.FC<SidebarProps> = ({ currentUser, authPending = false, aut
 
       <SidebarNavSection title={t('side_info')}>
         <SidebarNavItem to="/regulations" icon={Scale} label={t('nav_regulations')} />
+        <SidebarNavItem to="/marketplace/rules" icon={ScrollText} label={t('route_market_rules')} />
       </SidebarNavSection>
 
       <SidebarNavSection title={t('side_ecosystem')}>

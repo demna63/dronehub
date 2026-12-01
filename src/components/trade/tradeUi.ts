@@ -17,4 +17,4 @@ export const formatGel = (price: number, language: Language): string =>
 export const categoryKey = listingCategoryLabelKey;
 export const conditionKey = (id: string): string => `listing_condition_${id}`;
 export const regionKey = (id: string): string => `region_${id}`;
-export const statusKey = (id: string): string => `listing_status_${id}`;
+export const statusKey = (id: string): string => `listing_status_${id.replace(/-/g, '_')}`;

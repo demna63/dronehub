@@ -8,7 +8,9 @@ import {
   type ListingModeration, type ModerationAction, type Report,
 } from '../../services/moderationService';
 import { listPendingSpots, moderateSpot } from '../../services/spotsService';
-import type { FlySpot, User } from '../../types';
+import { listPendingListings } from '../../services/listingsService';
+import { MARKETPLACE_POLICY } from '../../config/marketplace-policy';
+import type { FlySpot, Listing, User } from '../../types';
 import NotFound from '../NotFound';
 
 interface ModerationPageProps {
@@ -31,7 +33,7 @@ const targetPath = (r: Report): string | null => {
 
 /** Open reports and account actions. Shown only to holders of the moderator claim. */
 const ModerationPage: React.FC<ModerationPageProps> = ({ currentUser, authPending }) => {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const { showToast } = useToast();
   const isModerator = useIsModerator(currentUser?.id);
   const [reports, setReports] = useState<Report[] | null>(null);
@@ -40,12 +42,14 @@ const ModerationPage: React.FC<ModerationPageProps> = ({ currentUser, authPendin
   const [busy, setBusy] = useState(false);
   const [pendingSpots, setPendingSpots] = useState<FlySpot[] | null>(null);
   const [confirmReject, setConfirmReject] = useState<string | null>(null);
+  const [pendingListings, setPendingListings] = useState<Listing[] | null>(null);
 
   const load = useCallback(async () => {
-    const [r, s] = await Promise.allSettled([listOpenReports(), listPendingSpots()]);
+    const [r, s, l] = await Promise.allSettled([listOpenReports(), listPendingSpots(), listPendingListings()]);
     setReports(r.status === 'fulfilled' ? r.value : []);
     setPendingSpots(s.status === 'fulfilled' ? s.value : []);
-    if (r.status === 'rejected' || s.status === 'rejected') showToast(t('moderation_load_failed'), 'error');
+    setPendingListings(l.status === 'fulfilled' ? l.value : []);
+    if (r.status === 'rejected' || s.status === 'rejected' || l.status === 'rejected') showToast(t('moderation_load_failed'), 'error');
   }, [showToast, t]);
 
   useEffect(() => { if (isModerator) void load(); }, [isModerator, load]);
@@ -77,7 +81,8 @@ const ModerationPage: React.FC<ModerationPageProps> = ({ currentUser, authPendin
     setBusy(true);
     try {
       await moderateListing(listingId, action);
-      showToast(t(action === 'restore' ? 'moderation_listing_restored' : 'moderation_listing_removed'), 'success');
+      setConfirmReject(null);
+      showToast(t(action === 'approve' ? 'moderation_listing_restored' : 'moderation_listing_removed'), 'success');
       await load();
     } catch { showToast(t('moderation_failed'), 'error'); }
     finally { setBusy(false); }
@@ -122,6 +127,43 @@ const ModerationPage: React.FC<ModerationPageProps> = ({ currentUser, authPendin
           <button type="button" className={OUTLINE} disabled={busy || !targetUid.trim()} onClick={() => { void act('grantTrust3'); }}>{t('moderation_grant_trust3')}</button>
           <button type="button" className={OUTLINE} disabled={busy || !targetUid.trim()} onClick={() => { void act('revokeTrust3'); }}>{t('moderation_revoke_trust3')}</button>
         </div>
+      </section>
+
+      <section aria-labelledby="mod-listings">
+        <h2 id="mod-listings" className="text-base font-extrabold text-ink">{t('moderation_pending_listings', { count: pendingListings?.length ?? 0 })}</h2>
+        {pendingListings !== null && pendingListings.length === 0 && <p className="mt-2 text-sm text-ink-3">{t('moderation_no_pending_listings')}</p>}
+        <ul className="mt-3 space-y-2">
+          {(pendingListings ?? []).map((l) => {
+            const ruleTitle = (id: string) => [...MARKETPLACE_POLICY.prohibited, ...MARKETPLACE_POLICY.restricted].find((r) => r.id === id)?.title[language] ?? id;
+            return (
+              <li key={l.id} className="rounded-xl border border-line bg-surface p-4 text-sm">
+                <p className="font-bold text-ink">
+                  <Link to={`/market/listing/${l.id}`} className="text-accent hover:underline">{l.title}</Link>
+                  {' · '}{t(`moderation_reason_${(l.moderation?.reason ?? 'reports').replace(/-/g, '_')}`)}
+                </p>
+                {(l.moderation?.flags ?? []).length > 0 && (
+                  <ul className="mt-1 text-xs text-ink-2">
+                    {(l.moderation?.flags ?? []).map((f) => (
+                      <li key={f.ruleId}>{t(f.kind === 'prohibited' ? 'moderation_flag_prohibited' : 'moderation_flag_restricted')}: {ruleTitle(f.ruleId)} — <span className="font-mono">{f.keyword}</span></li>
+                    ))}
+                  </ul>
+                )}
+                {l.description && <p className="mt-1 line-clamp-4 whitespace-pre-wrap text-ink-2">{l.description}</p>}
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <button type="button" className={OUTLINE} disabled={busy} onClick={() => { void decideListing(l.id, 'approve'); }}>{t('moderation_approve')}</button>
+                  {confirmReject === l.id ? (
+                    <>
+                      <button type="button" className={`${BUTTON} bg-red-600 text-white hover:bg-red-500`} disabled={busy} onClick={() => { void decideListing(l.id, 'remove'); }}>{t('moderation_reject_confirm')}</button>
+                      <button type="button" className={OUTLINE} disabled={busy} onClick={() => setConfirmReject(null)}>{t('action_cancel')}</button>
+                    </>
+                  ) : (
+                    <button type="button" className={OUTLINE} disabled={busy} onClick={() => setConfirmReject(l.id)}>{t('moderation_listing_remove')}</button>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
       </section>
 
       <section aria-labelledby="mod-spots">
@@ -174,7 +216,7 @@ const ModerationPage: React.FC<ModerationPageProps> = ({ currentUser, authPendin
                   )}
                   {r.targetType === 'listing' && (
                     <>
-                      <button type="button" className={OUTLINE} disabled={busy} onClick={() => { void decideListing(r.targetId, 'restore'); }}>{t('moderation_listing_restore')}</button>
+                      <button type="button" className={OUTLINE} disabled={busy} onClick={() => { void decideListing(r.targetId, 'approve'); }}>{t('moderation_listing_restore')}</button>
                       <button type="button" className={OUTLINE} disabled={busy} onClick={() => { void decideListing(r.targetId, 'remove'); }}>{t('moderation_listing_remove')}</button>
                     </>
                   )}

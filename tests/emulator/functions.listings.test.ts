@@ -1,15 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { adminDb, clearEmulator, functionsModule } from './adminEnv';
+import { closePolicy, openPolicy, policy, restorePolicy } from './policyHelpers';
 
 interface Listings {
-  saveListing: (db: unknown, i: { uid: string; listingId?: string | null; fields: Record<string, unknown> }) => Promise<{ listingId: string; status: string }>;
+  saveListing: (db: unknown, i: { uid: string; listingId?: string | null; fields: Record<string, unknown>; declaration?: unknown }) => Promise<{ listingId: string; status: string }>;
   listingAction: (db: unknown, i: { uid: string; listingId: string; action: string; nowMs?: number }) => Promise<{ status: string }>;
   expireListings: (db: unknown, nowMs?: number) => Promise<{ expired: number }>;
 }
 const listings = functionsModule<Listings>('trade/listings.js');
-// The very object functions/trade/policy.js required: flipping it here is what
-// the owner's review would do to the file.
-const policy = functionsModule<{ reviewed: boolean; prohibitedCategories: string[] }>('config/marketplace-policy.json');
 
 const DAY = 86_400_000;
 const fields = (extra: Record<string, unknown> = {}) => ({
@@ -17,9 +15,12 @@ const fields = (extra: Record<string, unknown> = {}) => ({
   condition: 'like-new', price: 1200, negotiable: true, region: 'tbilisi', ...extra,
 });
 const reasonOf = async (p: Promise<unknown>) => { try { await p; return 'resolved'; } catch (e) { return (e as { details?: { reason?: string } }).details?.reason; } };
-const open = async () => { policy.reviewed = true; await adminDb.doc('config/marketplace').set({ listingsEnabled: true, prohibitedCategories: [] }); };
+/** The seller declaration for policy v1 (the version the sync script writes to config/marketplace). */
+const DECL = { accepted: true, policyVersion: 1 };
+const CONFIG = { reviewed: true, version: 1, reviewedAt: '2026-12-01T00:00:00Z' };
+const open = async () => { openPolicy(); await adminDb.doc('config/marketplace').set(CONFIG); };
 const draft = async (uid = 'seller', extra: Record<string, unknown> = {}) => {
-  const { listingId } = await listings.saveListing(adminDb, { uid, fields: fields(extra) });
+  const { listingId } = await listings.saveListing(adminDb, { declaration: DECL, uid, fields: fields(extra) });
   await adminDb.doc(`listings/${listingId}`).update({ photos: ['https://x/1.webp'] }); // the photo pipeline's job
   return listingId;
 };
@@ -36,27 +37,31 @@ beforeEach(async () => {
   ]);
 });
 // Every test starts closed whatever the shipped file says; open() opens it.
-const SHIPPED_REVIEWED = policy.reviewed;
-beforeEach(() => { policy.reviewed = false; policy.prohibitedCategories = []; });
-afterEach(() => { policy.reviewed = SHIPPED_REVIEWED; policy.prohibitedCategories = []; });
+beforeEach(closePolicy);
+afterEach(restorePolicy);
 
 describe('policy gate', () => {
-  it('while the policy is not reviewed, nobody creates a listing — even with the switch on', async () => {
-    await adminDb.doc('config/marketplace').set({ listingsEnabled: true });
-    expect(await reasonOf(listings.saveListing(adminDb, { uid: 'seller', fields: fields() }))).toBe('marketplace-closed');
+  it('while the policy is not reviewed, nobody creates a listing — even with config/marketplace open', async () => {
+    await adminDb.doc('config/marketplace').set(CONFIG);
+    expect(await reasonOf(listings.saveListing(adminDb, { declaration: DECL, uid: 'seller', fields: fields() }))).toBe('marketplace-closed');
   });
 
-  it('a reviewed policy still needs config/marketplace switched on', async () => {
-    policy.reviewed = true;
-    expect(await reasonOf(listings.saveListing(adminDb, { uid: 'seller', fields: fields() }))).toBe('marketplace-closed');
+  it('an open policy still needs config/marketplace reviewed for this version', async () => {
+    openPolicy();
+    await adminDb.doc('config/marketplace').set({ ...CONFIG, reviewed: false });
+    expect(await reasonOf(listings.saveListing(adminDb, { declaration: DECL, uid: 'seller', fields: fields() }))).toBe('marketplace-closed');
+    await adminDb.doc('config/marketplace').set({ ...CONFIG, version: 2 });
+    expect(await reasonOf(listings.saveListing(adminDb, { declaration: { accepted: true, policyVersion: 2 }, uid: 'seller', fields: fields() }))).toBe('marketplace-closed');
+    await adminDb.doc('config/marketplace').delete();
+    expect(await reasonOf(listings.saveListing(adminDb, { declaration: DECL, uid: 'seller', fields: fields() }))).toBe('marketplace-closed');
     await open();
-    expect((await listings.saveListing(adminDb, { uid: 'seller', fields: fields() })).status).toBe('draft');
+    expect((await listings.saveListing(adminDb, { declaration: DECL, uid: 'seller', fields: fields() })).status).toBe('draft');
   });
 
-  it('a prohibited category is refused', async () => {
+  it('reviewed alone is not enough: one unverified source keeps it closed', async () => {
     await open();
-    policy.prohibitedCategories = ['battery'];
-    expect(await reasonOf(listings.saveListing(adminDb, { uid: 'seller', fields: fields({ category: 'battery' }) }))).toBe('bad-category');
+    policy.restricted[0].references[0].verified = false;
+    expect(await reasonOf(listings.saveListing(adminDb, { declaration: DECL, uid: 'seller', fields: fields() }))).toBe('marketplace-closed');
   });
 });
 
@@ -69,20 +74,21 @@ describe('saveListing', () => {
     ['an unknown category', { category: 'yacht' }, 'bad-category'],
     ['an unknown condition', { condition: 'broken' }, 'bad-condition'],
     ['an unknown region', { region: 'mars' }, 'bad-region'],
+    ['a region outside Georgia (domesticOnly)', { region: 'outside-georgia' }, 'bad-region'],
     ['an empty title', { title: '  ' }, 'bad-title'],
     ["someone else's build", { buildId: 'nope' }, 'bad-buildId'],
   ])('refuses %s', async (_l, patch, reason) => {
-    expect(await reasonOf(listings.saveListing(adminDb, { uid: 'seller', fields: fields(patch) }))).toBe(reason);
+    expect(await reasonOf(listings.saveListing(adminDb, { declaration: DECL, uid: 'seller', fields: fields(patch) }))).toBe(reason);
   });
 
   it('a restricted account cannot create', async () => {
-    expect(await reasonOf(listings.saveListing(adminDb, { uid: 'bad', fields: fields() }))).toBe('restricted');
+    expect(await reasonOf(listings.saveListing(adminDb, { declaration: DECL, uid: 'bad', fields: fields() }))).toBe('restricted');
   });
 
   it('links an own build; only the seller edits', async () => {
-    const { listingId } = await listings.saveListing(adminDb, { uid: 'seller', fields: fields({ buildId: 'b1', category: 'complete-drone' }) });
+    const { listingId } = await listings.saveListing(adminDb, { declaration: DECL, uid: 'seller', fields: fields({ buildId: 'b1', category: 'complete-drone' }) });
     expect(await get(listingId)).toMatchObject({ buildId: 'b1', status: 'draft', sellerUid: 'seller', photos: [] });
-    expect(await reasonOf(listings.saveListing(adminDb, { uid: 'pro', listingId, fields: fields() }))).toBe('not-seller');
+    expect(await reasonOf(listings.saveListing(adminDb, { declaration: DECL, uid: 'pro', listingId, fields: fields() }))).toBe('not-seller');
   });
 });
 
@@ -90,7 +96,7 @@ describe('lifecycle and limits', () => {
   beforeEach(open);
 
   it('publish needs a photo, sets expiry 30 days out and the trust flag', async () => {
-    const { listingId } = await listings.saveListing(adminDb, { uid: 'seller', fields: fields() });
+    const { listingId } = await listings.saveListing(adminDb, { declaration: DECL, uid: 'seller', fields: fields() });
     expect(await reasonOf(act(listingId, 'publish'))).toBe('needs-photo');
     await adminDb.doc(`listings/${listingId}`).update({ photos: ['https://x/1.webp'] });
     const now = Date.UTC(2026, 11, 1);
@@ -150,5 +156,76 @@ describe('lifecycle and limits', () => {
   it('only the seller acts on a listing', async () => {
     const id = await draft();
     expect(await reasonOf(act(id, 'publish', 'pro'))).toBe('not-seller');
+  });
+});
+
+describe('policy enforcement (server)', () => {
+  beforeEach(open);
+  const reportsModule = functionsModule<{
+    moderateListing: (db: unknown, i: { callerUid: string; callerIsModerator: boolean; listingId: string; action: string }) => Promise<{ status: string }>;
+  }>('trade/reports.js');
+
+  it('no declaration, or one for an old policy version → refused', async () => {
+    expect(await reasonOf(listings.saveListing(adminDb, { uid: 'seller', fields: fields() }))).toBe('declaration-required');
+    expect(await reasonOf(listings.saveListing(adminDb, { declaration: { accepted: false, policyVersion: 1 }, uid: 'seller', fields: fields() }))).toBe('declaration-required');
+    expect(await reasonOf(listings.saveListing(adminDb, { declaration: { accepted: true, policyVersion: 0 }, uid: 'seller', fields: fields() }))).toBe('declaration-outdated');
+  });
+
+  it('stores the declaration; a listing saved before it (or for an old version) cannot be published until re-declared', async () => {
+    const id = await draft();
+    expect((await get(id)).declaration.policyVersion).toBe(1);
+    await adminDb.doc(`listings/${id}`).update({ declaration: { policyVersion: 0 } });
+    expect(await reasonOf(act(id, 'publish'))).toBe('declaration-required');
+    await listings.saveListing(adminDb, { declaration: DECL, uid: 'seller', listingId: id, fields: fields() });
+    expect((await act(id, 'publish')).status).toBe('active');
+  });
+
+  it('harmless text in a restricted category → active (option b: category alone does not trigger)', async () => {
+    const id = await draft('seller', { category: 'camera', title: 'Caddx Ratel 2', description: 'FPV camera, used, works fine' });
+    expect((await act(id, 'publish')).status).toBe('active');
+  });
+
+  it('restricted category + its keyword → pending-review, reason restricted-category, never refused', async () => {
+    const id = await draft('seller', { category: 'camera', title: 'Thermal camera FLIR Boson', description: 'civilian use' });
+    expect((await act(id, 'publish')).status).toBe('pending-review');
+    const l = await get(id);
+    expect(l.moderation).toMatchObject({ reason: 'restricted-category', flags: [{ ruleId: 'thermal-night-vision', kind: 'restricted' }] });
+    expect(l.restrictedRuleIds).toEqual(['thermal-night-vision']);
+    expect(l.expiresAt).toBeUndefined();
+  });
+
+  it('a prohibited keyword in any category → pending-review, reason policy-keyword', async () => {
+    const id = await draft('seller', { category: 'other', title: 'Сброс груза', description: '' });
+    expect((await act(id, 'publish')).status).toBe('pending-review');
+    expect((await get(id)).moderation).toMatchObject({ reason: 'policy-keyword', flags: [{ ruleId: 'weaponization', kind: 'prohibited' }] });
+  });
+
+  it('editing an ACTIVE listing to flagged text → pending-review; a moderator approves → active', async () => {
+    const id = await draft();
+    await act(id, 'publish');
+    const r = await listings.saveListing(adminDb, { declaration: DECL, uid: 'seller', listingId: id, fields: fields({ description: 'comes with a jammer' }) });
+    expect(r.status).toBe('pending-review');
+    expect((await get(id)).moderation).toMatchObject({ reason: 'policy-keyword', previousStatus: 'active', flags: [{ ruleId: 'jammers-spoofers' }] });
+    expect((await reportsModule.moderateListing(adminDb, { callerUid: 'mod', callerIsModerator: true, listingId: id, action: 'approve' })).status).toBe('active');
+    const after = await get(id);
+    expect(after.status).toBe('active');
+    expect(after.moderation.decision).toMatchObject({ action: 'approve', by: 'mod' });
+    expect(after.expiresAt.toMillis()).toBeGreaterThan(Date.now());
+  });
+
+  it('pending-review counts toward the live-listing limit', async () => {
+    const a = await draft('seller', { category: 'camera', title: 'thermal cam' });
+    const b = await draft();
+    const c = await draft();
+    await act(a, 'publish');
+    await act(b, 'publish');
+    expect(await reasonOf(act(c, 'publish'))).toBe('listing-limit');
+  });
+
+  it('a reserved listing cannot be edited while its deal is open', async () => {
+    const id = await draft();
+    await act(id, 'publish');
+    await adminDb.doc(`listings/${id}`).update({ status: 'reserved' });
+    expect(await reasonOf(listings.saveListing(adminDb, { declaration: DECL, uid: 'seller', listingId: id, fields: fields() }))).toBe('listing-reserved');
   });
 });

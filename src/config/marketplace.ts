@@ -8,7 +8,6 @@ export const MARKETPLACE = {
   messageMax: raw.messageMax,
   reportsToAutoHide: raw.reportsToAutoHide,
   conditions: raw.conditions as readonly string[],
-  extraCategories: raw.extraCategories as readonly string[],
 } as const;
 
 export const activeListingLimit = (trustLevel: number): number =>

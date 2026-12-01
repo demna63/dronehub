@@ -14,7 +14,8 @@ const STAR_STEP = 20; // 0–100 rating scale → 1–5 stars (mirrors src/utils
  * cannot import the SPA's TypeScript; src/contracts/learn.mirror.test.ts fails
  * the build if the lists drift).
  */
-const PART_CATEGORIES = ['frame', 'motors', 'esc', 'fc', 'aio', 'vtx', 'camera', 'rx', 'antenna', 'props', 'battery', 'gps', 'other'];
+// The parts taxonomy is src/contracts/partsTaxonomy.ts, bundled — never copied.
+const { PART_CATEGORIES } = require('../generated/shared');
 
 const LEARN = { minPartsForCount: 3, minPhotosForCount: 1 };
 

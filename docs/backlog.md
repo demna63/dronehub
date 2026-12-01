@@ -86,8 +86,6 @@ The same photo can appear on several listings; no perceptual hashing.
 Fixed price (optionally "negotiable") only.
 
 ## Smaller follow-ups
-- The marketplace stays closed until `functions/config/marketplace-policy.json`
-  is written and reviewed by the owner (`reviewed: true`), then
-  `node scripts/set-marketplace.mjs --enable`.
+- Opening/closing the marketplace and changing the policy: `docs/marketplace-policy.md`.
 - After migrating, decide whether to delete the old marketplace posts and their
   original images (production data change — needs approval).

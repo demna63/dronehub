@@ -4,14 +4,13 @@ import { doc, getDoc } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
 import { useLanguage } from '../../contexts/useLanguage';
 import { useToast } from '../../contexts/useToast';
-import { MARKETPLACE_POLICY, restrictionFor } from '../../config/marketplace-policy';
 import { getListing, listingAction, listingErrorKey, type ListingActionName } from '../../services/listingsService';
 import { messageFits, startThread, threadErrorKey, threadIdFor } from '../../services/threadsService';
 import { MARKETPLACE } from '../../config/marketplace';
 import { toDate } from '../../utils/dates';
 import DealRequestPanel from '../deals/DealRequestPanel';
 import ReportButton from '../moderation/ReportButton';
-import AntiScamNotice from './AntiScamNotice';
+import { CategoryNotices, SafetyNotice } from './PolicyNotices';
 import SellerCard from './SellerCard';
 import type { Listing, User } from '../../types';
 import { BTN_DANGER, BTN_OUTLINE, BTN_PRIMARY, CARD, FIELD, categoryKey, conditionKey, formatGel, regionKey, statusKey } from './tradeUi';
@@ -139,7 +138,7 @@ const SellerControls: React.FC<{ listing: Listing; onChanged: () => void }> = ({
     <section aria-label={t('listing_manage')} className={`${CARD} space-y-3 p-4`}>
       <p className="text-xs font-bold text-ink-3">{t('listing_manage')}</p>
       <div className="flex flex-wrap gap-2">
-        {!closed && <Link to={`/market/listing/${listing.id}/edit`} className={BTN_OUTLINE}>{t('action_edit')}</Link>}
+        {!closed && listing.status !== 'reserved' && <Link to={`/market/listing/${listing.id}/edit`} className={BTN_OUTLINE}>{t('action_edit')}</Link>}
         {listing.status === 'draft' && <button type="button" className={BTN_PRIMARY} disabled={busy} onClick={() => { void run('publish'); }}>{t('listing_publish')}</button>}
         {listing.status === 'expired' && <button type="button" className={BTN_PRIMARY} disabled={busy} onClick={() => { void run('relist'); }}>{t('listing_relist')}</button>}
         {listing.status === 'active' && (
@@ -153,7 +152,9 @@ const SellerControls: React.FC<{ listing: Listing; onChanged: () => void }> = ({
         {listing.status === 'reserved' && <Link to="/deals" className={BTN_OUTLINE}>{t('nav_deals')}</Link>}
         {!closed && listing.status !== 'reserved' && twoStep('remove', t('listing_remove'))}
       </div>
-      {listing.status === 'removed' && listing.removedReason === 'pending-review' && <p className="text-xs text-ink-3">{t('listing_pending_review')}</p>}
+      {listing.status === 'pending-review' && (
+        <p className="text-xs text-ink-3">{t(listing.moderation?.reason === 'reports' ? 'listing_pending_review' : 'listing_pending_policy')}</p>
+      )}
     </section>
   );
 };
@@ -183,8 +184,6 @@ const ListingPage: React.FC<ListingPageProps> = ({ currentUser, onLoginRequest }
   }
 
   const isSeller = currentUser?.id === listing.sellerUid;
-  const restriction = restrictionFor(listing.category);
-  const lipo = listing.category === 'battery' ? MARKETPLACE_POLICY.shippingWarnings.lipo[language] : '';
   // A migrated draft may still lack category/condition/region until the seller picks them.
   const facts: Array<[string, string]> = [
     ...(listing.condition ? [[t('listing_condition'), t(conditionKey(listing.condition))] as [string, string]] : []),
@@ -214,11 +213,10 @@ const ListingPage: React.FC<ListingPageProps> = ({ currentUser, onLoginRequest }
           ))}
         </dl>
         {listing.description && <p lang={listing.lang} className="whitespace-pre-wrap break-words text-sm leading-relaxed text-ink-2">{listing.description}</p>}
+        <CategoryNotices category={listing.category} restrictedRuleIds={listing.restrictedRuleIds} />
         {listing.buildId && (
           <Link to={`/builds/${listing.buildId}`} className={`${BTN_OUTLINE}`}>{t('listing_view_build')}</Link>
         )}
-        {restriction?.warning[language] && <p role="note" className="rounded-xl border border-white/10 p-3 text-xs text-ink-2">{restriction.warning[language]}</p>}
-        {lipo && <p role="note" className="rounded-xl border border-white/10 p-3 text-xs text-ink-2">{lipo}</p>}
       </div>
 
       <aside className="space-y-4">
@@ -232,8 +230,8 @@ const ListingPage: React.FC<ListingPageProps> = ({ currentUser, onLoginRequest }
         )}
         <SellerCard uid={listing.sellerUid} fallbackName={listing.sellerName} fallbackAvatar={listing.sellerAvatar}
           fallbackTrusted={listing.sellerTrusted} signedIn={Boolean(currentUser)} />
-        <AntiScamNotice />
-        {!isSeller && <ReportButton currentUser={currentUser} targetType="listing" targetId={listing.id} onLoginClick={onLoginRequest} />}
+        <SafetyNotice />
+        {!isSeller && <ReportButton label={t('report_to_moderator')} currentUser={currentUser} targetType="listing" targetId={listing.id} onLoginClick={onLoginRequest} />}
       </aside>
     </article>
   );

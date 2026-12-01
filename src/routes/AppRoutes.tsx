@@ -48,6 +48,7 @@ const ListingEditor = lazyWithRetry(() => import('../components/trade/ListingEdi
 const MyListingsPage = lazyWithRetry(() => import('../components/trade/MyListingsPage'));
 const InboxPage = lazyWithRetry(() => import('../components/trade/InboxPage'));
 const ThreadPage = lazyWithRetry(() => import('../components/trade/ThreadPage'));
+const MarketplaceRulesPage = lazyWithRetry(() => import('../components/trade/MarketplaceRulesPage'));
 const GlobalChat = lazyWithRetry(() => import('../components/GlobalChat'));
 const ToolsHub = lazyWithRetry(() => import('../components/ToolsHub'));
 const AdminDashboard = lazyWithRetry(() => import('../components/AdminDashboard'));
@@ -171,6 +172,7 @@ const AppRoutes: React.FC<AppRoutesProps> = ({
           <Route path="/c/:categoryId" element={<CategoryRedirect />} />
           <Route path="/post/:postId" element={<PostPage posts={posts} currentUser={currentUser} feedProps={feedProps} />} />
           <Route path="/marketplace" element={<Navigate to="/market" replace />} />
+          <Route path="/marketplace/rules" element={<MarketplaceRulesPage />} />
           <Route path="/saved" element={authPending ? <RouteFallback /> : <SavedPosts currentUser={currentUser} onToggleSave={feedProps.onToggleSave ?? (() => {})} onLoginClick={onLoginRequest} />} />
           <Route
             path="/search"

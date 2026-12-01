@@ -6,6 +6,8 @@ import { REPORT_REASONS, fileReport, type ReportReason, type ReportTargetType } 
 import type { User } from '../../types';
 
 interface ReportButtonProps {
+  /** Button text; defaults to the generic report label. */
+  label?: string;
   currentUser: User | null;
   targetType: ReportTargetType;
   targetId: string;
@@ -13,7 +15,7 @@ interface ReportButtonProps {
 }
 
 /** Inline two-step report: open the form, choose a reason, send. No dialogs. */
-const ReportButton: React.FC<ReportButtonProps> = ({ currentUser, targetType, targetId, onLoginClick }) => {
+const ReportButton: React.FC<ReportButtonProps> = ({ label, currentUser, targetType, targetId, onLoginClick }) => {
   const { t } = useLanguage();
   const { showToast } = useToast();
   const [open, setOpen] = useState(false);
@@ -31,7 +33,7 @@ const ReportButton: React.FC<ReportButtonProps> = ({ currentUser, targetType, ta
         onClick={() => (currentUser ? setOpen(true) : onLoginClick())}
         className="inline-flex items-center gap-1.5 text-xs font-bold text-ink-3 hover:text-ink"
       >
-        <Flag size={14} aria-hidden="true" /> {t('report_open')}
+        <Flag size={14} aria-hidden="true" /> {label ?? t('report_open')}
       </button>
     );
   }

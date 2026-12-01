@@ -8,7 +8,10 @@
   },
   "functions": {
     "source": "functions",
-    "runtime": "nodejs22"
+    "runtime": "nodejs22",
+    "predeploy": [
+      "node scripts/build-functions-shared.mjs"
+    ]
   },
   "hosting": {
     "site": "dronehubgeorgia-a7bd5",
@@ -35,11 +38,11 @@
         }
       },
       {
-        "regex": "^/(?:admin|chat|deals|map|moderation|marketplace|regulations|saved|search|market(?:/(?:new|mine|category/[^/]+|listing/[^/]+(?:/edit)?))?|inbox(?:/[^/]+)?|(?:meet|wiki|events)(?:/[^/]+)?|spots/[^/]+|builds(?:/[^/]+(?:/edit)?)?|questions(?:/[^/]+)?|(?:vlogs|blogs|tools)(?:/.*)?|(?:c|category|u)/[^/]+)$",
+        "regex": "^/(?:admin|chat|deals|map|moderation|marketplace(?:/rules)?|regulations|saved|search|market(?:/(?:new|mine|category/[^/]+|listing/[^/]+(?:/edit)?))?|inbox(?:/[^/]+)?|(?:meet|wiki|events)(?:/[^/]+)?|spots/[^/]+|builds(?:/[^/]+(?:/edit)?)?|questions(?:/[^/]+)?|(?:vlogs|blogs|tools)(?:/.*)?|(?:c|category|u)/[^/]+)$",
         "destination": "/app-shell.html"
       },
       {
-        "regex": "^/en(?:/(?:admin|chat|deals|map|moderation|marketplace|regulations|saved|search|market(?:/(?:new|mine|category/[^/]+|listing/[^/]+(?:/edit)?))?|inbox(?:/[^/]+)?|(?:meet|wiki|events)(?:/[^/]+)?|spots/[^/]+|builds(?:/[^/]+(?:/edit)?)?|questions(?:/[^/]+)?|(?:vlogs|blogs|tools)(?:/.*)?|(?:c|category|u)/[^/]+))?$",
+        "regex": "^/en(?:/(?:admin|chat|deals|map|moderation|marketplace(?:/rules)?|regulations|saved|search|market(?:/(?:new|mine|category/[^/]+|listing/[^/]+(?:/edit)?))?|inbox(?:/[^/]+)?|(?:meet|wiki|events)(?:/[^/]+)?|spots/[^/]+|builds(?:/[^/]+(?:/edit)?)?|questions(?:/[^/]+)?|(?:vlogs|blogs|tools)(?:/.*)?|(?:c|category|u)/[^/]+))?$",
         "destination": "/app-shell-en.html"
       }
     ],

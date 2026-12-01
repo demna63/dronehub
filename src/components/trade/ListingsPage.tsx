@@ -7,8 +7,8 @@ import { useLanguage } from '../../contexts/useLanguage';
 import { useInfiniteScroll } from '../../hooks/useInfiniteScroll';
 import { LISTING_CATEGORIES } from '../../contracts/listingCategories';
 import { MARKETPLACE } from '../../config/marketplace';
-import { REPUTATION } from '../../config/reputation';
-import { isProhibitedCategory, marketplaceOpen } from '../../config/marketplace-policy';
+import { LISTING_REGIONS } from '../../config/marketplaceReview';
+import { isMarketplaceOpen } from '../../config/marketplace-policy';
 import { effectiveSort, fetchListingsPage, type ListingFilters, type ListingSort } from '../../services/listingsService';
 import type { Listing, User } from '../../types';
 import { BTN_OUTLINE, BTN_PRIMARY, FIELD, LABEL, categoryKey, conditionKey, regionKey } from './tradeUi';
@@ -40,7 +40,7 @@ const ListingsPage: React.FC<ListingsPageProps> = ({ currentUser, onLoginRequest
   const filters: ListingFilters = useMemo(() => ({
     category: categoryId && (LISTING_CATEGORIES as readonly string[]).includes(categoryId) ? categoryId : undefined,
     condition: MARKETPLACE.conditions.includes(params.get('condition') ?? '') ? params.get('condition') ?? undefined : undefined,
-    region: REPUTATION.regions.includes(params.get('region') ?? '') ? params.get('region') ?? undefined : undefined,
+    region: LISTING_REGIONS.includes(params.get('region') ?? '') ? params.get('region') ?? undefined : undefined,
     minPrice: intOrUndefined(params.get('min')),
     maxPrice: intOrUndefined(params.get('max')),
     trustedOnly: params.get('trusted') === '1',
@@ -89,7 +89,7 @@ const ListingsPage: React.FC<ListingsPageProps> = ({ currentUser, onLoginRequest
   };
 
   const priceRange = filters.minPrice !== undefined || filters.maxPrice !== undefined;
-  const open = marketplaceOpen();
+  const open = isMarketplaceOpen();
 
   return (
     <div className="flex flex-col gap-5">
@@ -110,13 +110,15 @@ const ListingsPage: React.FC<ListingsPageProps> = ({ currentUser, onLoginRequest
 
       {!open && <p className="rounded-xl border border-white/10 bg-surface-2 p-3 text-sm text-ink-2">{t('listing_closed_notice')}</p>}
 
+      <Link to="/marketplace/rules" className="-mt-2 self-start text-xs font-bold text-accent hover:underline">{t('policy_rules_link')}</Link>
+
       <form role="search" aria-label={t('listing_filters')} onSubmit={(e) => e.preventDefault()}
         className="grid grid-cols-2 gap-3 rounded-2xl border border-line bg-surface p-4 md:grid-cols-4 xl:grid-cols-7">
         <label className="col-span-2 md:col-span-1">
           <span className={LABEL}>{t('listing_category')}</span>
           <select className={FIELD} value={filters.category ?? ''} onChange={(e) => setCategory(e.target.value)}>
             <option value="">{t('listing_all')}</option>
-            {LISTING_CATEGORIES.filter((c) => !isProhibitedCategory(c)).map((c) => <option key={c} value={c}>{t(categoryKey(c))}</option>)}
+            {LISTING_CATEGORIES.map((c) => <option key={c} value={c}>{t(categoryKey(c))}</option>)}
           </select>
         </label>
         <label>
@@ -130,7 +132,7 @@ const ListingsPage: React.FC<ListingsPageProps> = ({ currentUser, onLoginRequest
           <span className={LABEL}>{t('listing_region')}</span>
           <select className={FIELD} value={filters.region ?? ''} onChange={(e) => setParam('region', e.target.value)}>
             <option value="">{t('listing_all')}</option>
-            {REPUTATION.regions.map((r) => <option key={r} value={r}>{t(regionKey(r))}</option>)}
+            {LISTING_REGIONS.map((r) => <option key={r} value={r}>{t(regionKey(r))}</option>)}
           </select>
         </label>
         <label>

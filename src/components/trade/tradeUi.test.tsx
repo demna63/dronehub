@@ -77,7 +77,7 @@ describe('ListingPage', () => {
     listings.getListing.mockResolvedValue(listing({ title: 'Goggles X' }));
     page(null);
     expect(await screen.findByText(/1,250 ₾/)).toBeInTheDocument();
-    expect(screen.getByRole('note')).toHaveTextContent(/Do not pay in advance/);
+    expect(screen.getAllByRole('note').some((n) => /Do not pay in advance/.test(n.textContent ?? ''))).toBe(true);
     expect(screen.getByRole('button', { name: 'Message' })).toBeInTheDocument();
   });
 
@@ -96,5 +96,19 @@ describe('ListingPage', () => {
     listings.getListing.mockResolvedValue(null);
     page(null);
     expect(await screen.findByText(/does not exist/)).toBeInTheDocument();
+  });
+});
+
+describe('MarketplaceRulesPage', () => {
+  it('renders every rule and source from MARKETPLACE_POLICY, links open safely', async () => {
+    const { default: Page } = await import('./MarketplaceRulesPage');
+    const { MARKETPLACE_POLICY } = await import('../../config/marketplace-policy');
+    const { container } = wrap(<Page />);
+    for (const r of [...MARKETPLACE_POLICY.prohibited, ...MARKETPLACE_POLICY.restricted]) expect(screen.getByText(r.title.en)).toBeInTheDocument();
+    expect(screen.getByText(MARKETPLACE_POLICY.sellerDeclaration.en)).toBeInTheDocument();
+    expect(screen.getByText(MARKETPLACE_POLICY.shippingWarnings.lipo.text.en)).toBeInTheDocument();
+    const links = [...container.querySelectorAll('a[target="_blank"]')];
+    expect(links.length).toBeGreaterThan(0);
+    for (const a of links) expect(a.getAttribute('rel')).toBe('noopener noreferrer');
   });
 });

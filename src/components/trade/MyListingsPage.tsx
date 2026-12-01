@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import PageHeader from '../PageHeader';
 import ListingCard from './ListingCard';
 import { useLanguage } from '../../contexts/useLanguage';
-import { marketplaceOpen } from '../../config/marketplace-policy';
+import { isMarketplaceOpen } from '../../config/marketplace-policy';
 import { activeListingLimit } from '../../config/marketplace';
 import { listMyListings } from '../../services/listingsService';
 import type { Listing, ListingStatus, User } from '../../types';
@@ -15,7 +15,7 @@ interface MyListingsPageProps {
   onLoginRequest: () => void;
 }
 
-const ORDER: readonly ListingStatus[] = ['active', 'reserved', 'draft', 'expired', 'sold', 'removed'];
+const ORDER: readonly ListingStatus[] = ['pending-review', 'active', 'reserved', 'draft', 'expired', 'sold', 'removed'];
 
 /** "My listings": every status, grouped, with the live-listing allowance. */
 const MyListingsPage: React.FC<MyListingsPageProps> = ({ currentUser, authPending, onLoginRequest }) => {
@@ -42,7 +42,7 @@ const MyListingsPage: React.FC<MyListingsPageProps> = ({ currentUser, authPendin
     );
   }
 
-  const live = (items ?? []).filter((l) => l.status === 'active' || l.status === 'reserved').length;
+  const live = (items ?? []).filter((l) => l.status === 'active' || l.status === 'reserved' || l.status === 'pending-review').length;
   const limit = activeListingLimit(typeof currentUser.trustLevel === 'number' ? currentUser.trustLevel : 0);
 
   return (
@@ -53,7 +53,7 @@ const MyListingsPage: React.FC<MyListingsPageProps> = ({ currentUser, authPendin
         action={(
           <div className="flex gap-2">
             <Link to="/deals" className={BTN_OUTLINE}>{t('nav_deals')}</Link>
-            {marketplaceOpen() && <Link to="/market/new" className={BTN_PRIMARY}>{t('market_add_listing')}</Link>}
+            {isMarketplaceOpen() && <Link to="/market/new" className={BTN_PRIMARY}>{t('market_add_listing')}</Link>}
           </div>
         )}
       />

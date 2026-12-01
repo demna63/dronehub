@@ -76,7 +76,7 @@ export const moderateUser = async (
   return (await call({ targetUid, action, reason })).data;
 };
 
-export type ListingModeration = 'restore' | 'remove';
+export type ListingModeration = 'approve' | 'remove';
 
 /** Moderator decision on a listing (usually one hidden by reports); closes its open reports. */
 export const moderateListing = async (

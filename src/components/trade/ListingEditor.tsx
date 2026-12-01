@@ -4,8 +4,12 @@ import { useLanguage } from '../../contexts/useLanguage';
 import { useToast } from '../../contexts/useToast';
 import { LISTING_CATEGORIES } from '../../contracts/listingCategories';
 import { MARKETPLACE } from '../../config/marketplace';
-import { REPUTATION } from '../../config/reputation';
-import { MARKETPLACE_POLICY, isProhibitedCategory, marketplaceOpen, restrictionFor } from '../../config/marketplace-policy';
+import {
+  MARKETPLACE_POLICY, isMarketplaceOpen, restrictionsForCategory, type MarketplaceCategoryId,
+} from '../../config/marketplace-policy';
+import { LISTING_REGIONS, reviewListing } from '../../config/marketplaceReview';
+import { isListingCategory } from '../../contracts/listingCategories';
+import { CategoryNotices } from './PolicyNotices';
 import { getBuild } from '../../services/buildsService';
 import {
   listingAction, listingErrorKey, removeListingPhoto, saveListing, uploadListingPhoto, watchListing,
@@ -14,6 +18,22 @@ import type { Listing, ListingCondition, ListingFields, User } from '../../types
 import { BTN_OUTLINE, BTN_PRIMARY, CARD, FIELD, LABEL, categoryKey, conditionKey, regionKey, statusKey } from './tradeUi';
 
 const RouteFallback: React.FC = () => <div aria-busy="true" className="min-h-[50vh]" />;
+
+/** The policy's prohibited rules, shown before the seller sends anything. */
+const ProhibitedList: React.FC = () => {
+  const { t, language } = useLanguage();
+  return (
+    <details className="rounded-xl border border-white/10 bg-surface-2 p-3 text-xs text-ink-2 sm:col-span-2">
+      <summary className="cursor-pointer text-sm font-bold text-ink">{t('policy_prohibited_title')}</summary>
+      <ul className="mt-2 space-y-2">
+        {MARKETPLACE_POLICY.prohibited.map((r) => (
+          <li key={r.id}><p className="font-bold text-ink">{r.title[language]}</p><p>{r.description[language]}</p></li>
+        ))}
+      </ul>
+      <Link to="/marketplace/rules" className="mt-2 inline-block font-bold text-accent hover:underline">{t('policy_rules_link')}</Link>
+    </details>
+  );
+};
 
 interface ListingEditorProps {
   currentUser: User | null;
@@ -75,6 +95,7 @@ const ListingEditor: React.FC<ListingEditorProps> = ({ currentUser, authPending,
   const [draft, setDraft] = useState<Draft>(() => emptyDraft(language));
   const [listing, setListing] = useState<Listing | null | undefined>(listingId ? undefined : null);
   const [busy, setBusy] = useState(false);
+  const [declared, setDeclared] = useState(false);
   const [uploading, setUploading] = useState(0);
   const loadedFor = useRef<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -112,7 +133,7 @@ const ListingEditor: React.FC<ListingEditorProps> = ({ currentUser, authPending,
       </div>
     );
   }
-  if (!listingId && !marketplaceOpen()) {
+  if (!listingId && !isMarketplaceOpen()) {
     return <p className={`${CARD} p-6 text-sm text-ink-2`}>{t('listing_closed_notice')}</p>;
   }
   if (listingId && listing === undefined) return <RouteFallback />;
@@ -121,8 +142,12 @@ const ListingEditor: React.FC<ListingEditorProps> = ({ currentUser, authPending,
 
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => setDraft((d) => ({ ...d, [key]: value }));
   const fields = toFields(draft);
-  const restriction = draft.category ? restrictionFor(draft.category) : undefined;
   const photos = listing?.photos ?? [];
+  const category = isListingCategory(draft.category) ? (draft.category as MarketplaceCategoryId) : null;
+  // Same check the server runs; here it only warns — the server decides.
+  const review = category ? reviewListing(category, draft.title, draft.description) : null;
+  const restrictedHere = category ? restrictionsForCategory(category) : [];
+  const declarationCurrent = listing?.declaration?.policyVersion === MARKETPLACE_POLICY.version;
   const room = L.maxPhotos - photos.length - uploading;
 
   const save = async (e: React.FormEvent) => {
@@ -130,8 +155,9 @@ const ListingEditor: React.FC<ListingEditorProps> = ({ currentUser, authPending,
     if (!fields) { showToast(t('listing_err_form'), 'error'); return; }
     setBusy(true);
     try {
-      const result = await saveListing(fields, listingId);
-      showToast(t('listing_saved'), 'success');
+      const result = await saveListing(fields, { accepted: true, policyVersion: MARKETPLACE_POLICY.version }, listingId);
+      showToast(t(result.status === 'pending-review' ? 'listing_sent_to_review' : 'listing_saved'), 'success');
+      setDeclared(false);
       if (!listingId) navigate(`/market/listing/${result.listingId}/edit`, { replace: true });
     } catch (error) {
       showToast(t(listingErrorKey(error)), 'error');
@@ -163,7 +189,8 @@ const ListingEditor: React.FC<ListingEditorProps> = ({ currentUser, authPending,
     if (!listingId || !listing) return;
     setBusy(true);
     try {
-      await listingAction(listingId, listing.status === 'expired' ? 'relist' : 'publish');
+      const { status } = await listingAction(listingId, listing.status === 'expired' ? 'relist' : 'publish');
+      if (status === 'pending-review') showToast(t('listing_sent_to_review'), 'success');
       navigate(`/market/listing/${listingId}`);
     } catch (error) {
       showToast(t(listingErrorKey(error)), 'error');
@@ -178,7 +205,14 @@ const ListingEditor: React.FC<ListingEditorProps> = ({ currentUser, authPending,
         {listing && <span className="rounded-md border border-white/10 px-2 py-0.5 text-xs font-bold text-ink-2">{t(statusKey(listing.status))}</span>}
       </header>
 
+      {listing?.status === 'pending-review' && (
+        <p role="status" className="rounded-xl border border-white/10 bg-surface-2 p-3 text-sm text-ink-2">
+          {t(listing.moderation?.reason === 'reports' ? 'listing_pending_review' : 'listing_pending_policy')}
+        </p>
+      )}
+
       <form onSubmit={(e) => { void save(e); }} className={`${CARD} grid gap-4 p-5 sm:grid-cols-2`}>
+        <ProhibitedList />
         <label className="sm:col-span-2">
           <span className={LABEL}>{t('listing_title')}</span>
           <input className={FIELD} required maxLength={L.titleMax} value={draft.title} onChange={(e) => set('title', e.target.value)} />
@@ -187,7 +221,7 @@ const ListingEditor: React.FC<ListingEditorProps> = ({ currentUser, authPending,
           <span className={LABEL}>{t('listing_category')}</span>
           <select className={FIELD} required value={draft.category} onChange={(e) => set('category', e.target.value)}>
             <option value="" disabled>{t('listing_choose')}</option>
-            {LISTING_CATEGORIES.filter((c) => !isProhibitedCategory(c)).map((c) => <option key={c} value={c}>{t(categoryKey(c))}</option>)}
+            {LISTING_CATEGORIES.map((c) => <option key={c} value={c}>{t(categoryKey(c))}</option>)}
           </select>
         </label>
         <label>
@@ -197,7 +231,6 @@ const ListingEditor: React.FC<ListingEditorProps> = ({ currentUser, authPending,
             {MARKETPLACE.conditions.map((c) => <option key={c} value={c}>{t(conditionKey(c))}</option>)}
           </select>
         </label>
-        {restriction?.warning[language] && <p role="note" className="rounded-xl border border-white/10 p-3 text-xs text-ink-2 sm:col-span-2">{restriction.warning[language]}</p>}
         <label>
           <span className={LABEL}>{t('listing_brand')}</span>
           <input className={FIELD} maxLength={80} value={draft.brand} onChange={(e) => set('brand', e.target.value)} />
@@ -219,7 +252,7 @@ const ListingEditor: React.FC<ListingEditorProps> = ({ currentUser, authPending,
           <span className={LABEL}>{t('listing_region')}</span>
           <select className={FIELD} required value={draft.region} onChange={(e) => set('region', e.target.value)}>
             <option value="" disabled>{t('listing_choose')}</option>
-            {REPUTATION.regions.map((r) => <option key={r} value={r}>{t(regionKey(r))}</option>)}
+            {LISTING_REGIONS.map((r) => <option key={r} value={r}>{t(regionKey(r))}</option>)}
           </select>
         </label>
         <label>
@@ -240,9 +273,25 @@ const ListingEditor: React.FC<ListingEditorProps> = ({ currentUser, authPending,
             <button type="button" className={BTN_OUTLINE} onClick={() => setDraft((d) => ({ ...d, buildId: null, buildTitle: '' }))}>{t('listing_unlink_build')}</button>
           </p>
         )}
-        {MARKETPLACE_POLICY.terms[language] && <p className="whitespace-pre-wrap text-xs text-ink-3 sm:col-span-2">{MARKETPLACE_POLICY.terms[language]}</p>}
+        {category && (
+          <div className="space-y-2 sm:col-span-2">
+            {restrictedHere.map((r) => (
+              <p key={r.id} role="note" className="rounded-xl border border-white/10 p-3 text-xs text-ink-2">
+                <span className="font-bold text-ink">{r.title[language]}.</span> {r.description[language]}
+              </p>
+            ))}
+            <CategoryNotices category={category} />
+          </div>
+        )}
+        {review?.reason && (
+          <p role="status" className="rounded-xl border border-white/10 bg-surface-2 p-3 text-xs text-ink-2 sm:col-span-2">{t('listing_will_be_reviewed')}</p>
+        )}
+        <label className="flex items-start gap-2 text-sm text-ink-2 sm:col-span-2">
+          <input type="checkbox" required checked={declared} onChange={(e) => setDeclared(e.target.checked)} className="mt-1" />
+          <span>{MARKETPLACE_POLICY.sellerDeclaration[language]}</span>
+        </label>
         <div className="flex gap-2 sm:col-span-2">
-          <button type="submit" className={BTN_PRIMARY} disabled={busy || !fields}>{busy ? t('state_loading') : listingId ? t('action_save') : t('listing_save_draft')}</button>
+          <button type="submit" className={BTN_PRIMARY} disabled={busy || !fields || !declared}>{busy ? t('state_loading') : listingId ? t('action_save') : t('listing_save_draft')}</button>
           <Link to={listingId ? `/market/listing/${listingId}` : '/market'} className={BTN_OUTLINE}>{t('action_cancel')}</Link>
         </div>
       </form>
@@ -274,10 +323,11 @@ const ListingEditor: React.FC<ListingEditorProps> = ({ currentUser, authPending,
           )}
           {(listing.status === 'draft' || listing.status === 'expired') && (
             <div className="border-t border-white/10 pt-3">
-              <button type="button" className={BTN_PRIMARY} disabled={busy || photos.length < L.minPhotos} onClick={() => { void publish(); }}>
+              <button type="button" className={BTN_PRIMARY} disabled={busy || photos.length < L.minPhotos || !declarationCurrent} onClick={() => { void publish(); }}>
                 {listing.status === 'expired' ? t('listing_relist') : t('listing_publish')}
               </button>
               {photos.length < L.minPhotos && <p className="mt-2 text-xs text-ink-3">{t('listing_err_photo')}</p>}
+              {!declarationCurrent && <p className="mt-2 text-xs text-ink-3">{t('listing_err_declaration')}</p>}
             </div>
           )}
         </section>

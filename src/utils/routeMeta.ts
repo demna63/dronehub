@@ -211,6 +211,9 @@ export const resolveRouteMeta = (
     title = pageTitle(summarize(override.description, UNTITLED_POST_MAX));
   } else if (first === '' || first === 'feed') {
     title = t('home_page_title');
+  } else if (first === 'marketplace' && second === 'rules') {
+    title = `${t('route_market_rules')} | ${BASE_TITLE}`;
+    if (!description) description = t('meta_desc_market_rules');
   } else if (first === 'tools' && second && TOOL_TITLE_KEYS[second]) {
     title = `${t(TOOL_TITLE_KEYS[second])} | ${BASE_TITLE}`;
     if (!description) description = t(TOOL_DESC_KEYS[second] ?? 'meta_desc_tools');
