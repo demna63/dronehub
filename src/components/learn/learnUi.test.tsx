@@ -71,9 +71,9 @@ describe('ToolDeepLinks', () => {
     expect(screen.getByRole('link', { name: /VTX generator/ }).getAttribute('href')).not.toContain('return=');
   });
 
-  it('is off in the shipped config', async () => {
+  it('ships PID on, VTX off', async () => {
     const { FEATURE_FLAGS } = await import('../../config/featureFlags');
-    expect(FEATURE_FLAGS).toEqual({ buildSpecDeepLinkPid: false, buildSpecDeepLinkVtx: false });
+    expect(FEATURE_FLAGS).toEqual({ buildSpecDeepLinkPid: true, buildSpecDeepLinkVtx: false });
   });
 });
 
