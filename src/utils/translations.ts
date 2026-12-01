@@ -1703,6 +1703,8 @@ export const translations = {
     'market_rules_domestic': 'მხოლოდ საქართველოს შიგნით',
     'market_rules_declaration': 'გამყიდველის დეკლარაცია',
     'market_rules_sources': 'წყაროები',
+    'listing_photos_after_save': 'ფოტოებს დაამატებ მონახაზის შენახვის შემდეგ: დააჭირე „შენახვა მონახაზად“ და გვერდი პირდაპირ ფოტოების ატვირთვაზე გადაგიყვანს.',
+    'listing_saved_add_photos': 'მონახაზი შენახულია. ახლა დაამატე ფოტოები.',
   },
   
   en: {
@@ -3387,5 +3389,7 @@ export const translations = {
     'market_rules_domestic': 'Within Georgia only',
     'market_rules_declaration': 'Seller declaration',
     'market_rules_sources': 'Sources',
+    'listing_photos_after_save': 'You add photos after saving the draft: press "Save as draft" and the page takes you straight to the photo upload.',
+    'listing_saved_add_photos': 'Draft saved. Now add photos.',
   }
 };
