@@ -14,6 +14,7 @@ export {
   unverifiedReferences,
   isMarketplaceOpen,
 } from '../config/marketplace-policy';
+export { desiredMarketplaceConfig, diffMarketplaceConfig } from '../config/marketplaceSync';
 export { reviewListing, buyerNoticesFor, LISTING_REGIONS } from '../config/marketplaceReview';
 export { LISTING_CATEGORIES, EXTRA_LISTING_CATEGORIES, isListingCategory } from '../contracts/listingCategories';
 export { PART_CATEGORIES } from '../contracts/partsTaxonomy';

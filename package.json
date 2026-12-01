@@ -11,6 +11,7 @@
     "lint": "node ./node_modules/eslint/bin/eslint.js . --ext ts,tsx,js --report-unused-disable-directives --max-warnings 0",
     "test": "vitest run",
     "build:functions-shared": "node scripts/build-functions-shared.mjs",
+    "sync:marketplace": "node scripts/build-functions-shared.mjs && node --experimental-strip-types --no-warnings=ExperimentalWarning scripts/sync-marketplace-policy.ts",
     "test:emulator": "node scripts/build-functions-shared.mjs && firebase emulators:exec --only firestore,auth,storage --project demo-dronehub \"vitest run --config vitest.emulator.config.ts\"",
     "preview": "vite preview",
     "deploy:hosting": "node scripts/deploy-hosting.mjs",
