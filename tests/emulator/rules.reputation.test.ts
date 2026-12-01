@@ -109,13 +109,19 @@ describe('restricted accounts', () => {
     });
   });
 
-  it('cannot create a marketplace listing', async () => {
+  it('nobody creates a marketplace POST any more — classifieds are listings/* (callables only)', async () => {
     await assertFails(as('bad').collection('posts').add(listing('bad')));
-    await assertSucceeds(as('good').collection('posts').add(listing('good')));
+    await assertFails(as('good').collection('posts').add(listing('good')));
   });
 
-  it('nobody puts a phone number on a public listing', async () => {
-    await assertFails(as('good').collection('posts').add({ ...listing('good'), phone: '+995555000000' }));
+  it('an ordinary post cannot be turned into a marketplace post', async () => {
+    await seed(env, { 'posts/p1': { ...listing('good'), category: 'fpv' } });
+    await assertFails(as('good').doc('posts/p1').update({ category: 'marketplace' }));
+    await assertSucceeds(as('good').doc('posts/p1').update({ title: 'Edited' }));
+  });
+
+  it('nobody puts a phone number on a post', async () => {
+    await assertFails(as('good').collection('posts').add({ ...listing('good'), category: 'fpv', phone: '+995555000000' }));
   });
 
   it('can still write an ordinary post', async () => {

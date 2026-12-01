@@ -285,7 +285,9 @@ service cloud.firestore {
         // A seller's phone is private (users/{uid}/private/contact) and shown
         // only to a buyer with an active deal — never on the public listing.
         && !('phone' in request.resource.data)
-        && !(request.resource.data.get('category', '') == 'marketplace' && isRestricted())
+        // Classifieds moved to listings/* (callables, policy gate, limits); a
+        // marketplace post would sidestep all of that.
+        && request.resource.data.get('category', '') != 'marketplace'
         && withinSize('title', 300)
         && withinSize('content', 20000)
         && request.resource.data.telemetryScore == 50
@@ -308,7 +310,9 @@ service cloud.firestore {
               'isEdited', 'updatedAt'
             ])
             && withinSize('title', 300)
-            && withinSize('content', 20000));
+            && withinSize('content', 20000)
+            && (request.resource.data.get('category', '') != 'marketplace'
+              || resource.data.get('category', '') == 'marketplace'));
       allow delete: if isOwner(resource.data.authorId) || isAdmin();
 
       match /comments/{commentId} {

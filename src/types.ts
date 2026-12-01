@@ -606,3 +606,64 @@ export interface PrivateContact {
   phone?: string;
   telegram?: string;
 }
+
+// ---------------------------------------------------------------------------
+// TRADE: classifieds (listings/*, threads/*). Written only by Cloud Functions,
+// except messages and a participant's own unread reset.
+// ---------------------------------------------------------------------------
+export type ListingStatus = 'draft' | 'active' | 'reserved' | 'sold' | 'expired' | 'removed';
+export type ListingCondition = 'new' | 'like-new' | 'used' | 'for-parts';
+
+export interface Listing {
+  id: string;
+  sellerUid: string;
+  sellerName?: string;
+  sellerAvatar?: string;
+  sellerTrusted?: boolean;
+  title: string;
+  description: string;
+  lang: 'ka' | 'en';
+  category: string;
+  brand: string;
+  model: string;
+  condition: ListingCondition;
+  /** Whole GEL. */
+  price: number;
+  negotiable: boolean;
+  region: string;
+  photos: string[];
+  buildId?: string;
+  status: ListingStatus;
+  removedReason?: 'seller' | 'pending-review' | 'moderator';
+  expiresAt?: TimestampLike;
+  publishedAt?: TimestampLike;
+  bumpedAt?: TimestampLike;
+  sortAt?: TimestampLike;
+  createdAt?: TimestampLike;
+  updatedAt?: TimestampLike;
+}
+
+export type ListingFields = Pick<Listing,
+  'title' | 'description' | 'lang' | 'category' | 'brand' | 'model' | 'condition' | 'price' | 'negotiable' | 'region'
+> & { buildId?: string | null };
+
+export interface TradeThread {
+  /** `${listingId}_${buyerUid}` */
+  id: string;
+  listingId: string;
+  listingTitle: string;
+  buyerUid: string;
+  sellerUid: string;
+  participants: [string, string];
+  unread: Record<string, number>;
+  lastMessageAt?: TimestampLike;
+  lastMessagePreview?: string;
+  lastSenderUid?: string;
+}
+
+export interface TradeMessage {
+  id: string;
+  senderUid: string;
+  body: string;
+  createdAt?: TimestampLike;
+}

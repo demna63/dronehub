@@ -162,7 +162,7 @@ const DealCard: React.FC<DealCardProps> = ({ deal, me, onChanged }) => {
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="text-xs font-bold text-ink-3">{t(role === 'buyer' ? 'deal_role_buyer' : 'deal_role_seller')}</p>
-          <Link to={`/post/${deal.listingId}`} className="block truncate text-base font-extrabold text-ink hover:underline">
+          <Link to={`/market/listing/${deal.listingId}`} className="block truncate text-base font-extrabold text-ink hover:underline">
             {listingTitle || t('deal_listing_fallback')}
           </Link>
           <p className="text-sm text-ink-2">

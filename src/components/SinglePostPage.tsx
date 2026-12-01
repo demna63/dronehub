@@ -1,8 +1,7 @@
 import React, { useEffect, useMemo } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Post, User } from '../types';
 import PostCard from './PostCard';
-import MarketItemView from './MarketItemView'; // ✅ ახალი იმპორტი
 import { ArrowLeft } from 'lucide-react';
 import { isMarketItem } from '../constants/market';
 import { useLanguage } from '../contexts/useLanguage';
@@ -68,13 +67,13 @@ const SinglePostPage: React.FC<SinglePostPageProps> = ({
       <div className={`grid grid-cols-1 gap-6 ${isListing ? '' : 'lg:grid-cols-[minmax(0,1fr)_280px]'}`}>
         <div className="min-w-0">
           {isListing ? (
-            <MarketItemView
-              item={post}
-              currentUser={currentUser}
-              onLoginClick={onLoginClick}
-              onToggleSave={onToggleSave}
-              isSaved={savedPostIds.includes(post.id)}
-            />
+            // Legacy classified (a marketplace post). Classifieds moved to
+            // listings/*; these are migrated as drafts for their sellers.
+            <section className="rounded-2xl border border-line bg-surface p-6">
+              <h1 className="text-xl font-extrabold text-ink">{localizePost(post, language).title}</h1>
+              <p className="mt-2 text-sm text-ink-2">{t('listing_legacy_notice')}</p>
+              <Link to="/market" className="mt-4 inline-flex h-10 items-center rounded-[10px] border border-white/10 px-4 text-sm font-bold text-ink-2 hover:bg-white/5">{t('route_market')}</Link>
+            </section>
           ) : (
             <PostCard
               post={post}

@@ -63,6 +63,7 @@ const ROUTE_TITLE_KEYS: Readonly<Record<string, string>> = {
   builds: 'route_builds',
   questions: 'route_questions',
   deals: 'nav_deals',
+  inbox: 'route_inbox',
   community: 'route_community',
   tools: 'route_tools',
   search: 'route_search',
@@ -135,7 +136,7 @@ export const canonicalPath = (pathname: string): string => {
  * either language, and they carry no hreflang alternates (Google treats an
  * untranslated "alternate" as a duplicate, not a translation).
  */
-const SINGLE_LANGUAGE_ROUTE = /^\/(?:post|u|spots|builds|questions)\//;
+const SINGLE_LANGUAGE_ROUTE = /^\/(?:post|u|spots|builds|questions|market\/listing|inbox)\//;
 
 /** True for interface pages that exist once per language. */
 export const hasLanguageAlternates = (pathname: string): boolean =>

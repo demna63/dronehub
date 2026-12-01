@@ -85,6 +85,15 @@ const saveListing = (db, { uid, listingId, fields }) => db.runTransaction(async 
   return { listingId: ref.id, status: existing.get('status') };
 }, TX);
 
+/**
+ * Name and avatar copied onto the listing when it goes live, because visitors
+ * cannot read users/{uid}. Refreshed on publish, relist and bump.
+ */
+const sellerCard = (seller) => ({
+  sellerName: String(seller.get('name') || '').slice(0, 80),
+  sellerAvatar: String(seller.get('avatar') || '').slice(0, 500),
+});
+
 /** Active + reserved listings of a seller, read inside the transaction. */
 const liveCount = async (tx, db, uid) =>
   (await tx.get(db.collection('listings').where('sellerUid', '==', uid).where('status', 'in', LIVE))).size;
@@ -109,7 +118,7 @@ const listingAction = (db, { uid, listingId, action, nowMs }) => db.runTransacti
     if ((listing.get('photos') || []).length < L.minPhotos) throw fail('failed-precondition', 'needs-photo');
     const trust = trustLevelOf(seller.data());
     if (await liveCount(tx, db, uid) >= activeListingLimit(trust)) throw fail('resource-exhausted', 'listing-limit');
-    tx.update(ref, { ...patch, status: 'active', expiresAt: expires, sortAt: ts, sellerTrusted: trust >= 1, updatedAt: ts });
+    tx.update(ref, { ...patch, ...sellerCard(seller), status: 'active', expiresAt: expires, sortAt: ts, sellerTrusted: trust >= 1, updatedAt: ts });
   };
 
   switch (action) {
@@ -127,7 +136,7 @@ const listingAction = (db, { uid, listingId, action, nowMs }) => db.runTransacti
       const lastMs = last && typeof last.toMillis === 'function' ? last.toMillis() : 0;
       if (now - lastMs < L.bumpEveryDays * DAY) throw fail('failed-precondition', 'bump-too-soon');
       const seller = await sellerOf(tx, db, uid);
-      tx.update(ref, { bumpedAt: ts, sortAt: ts, expiresAt: expires, sellerTrusted: trustLevelOf(seller.data()) >= 1, updatedAt: ts });
+      tx.update(ref, { bumpedAt: ts, sortAt: ts, expiresAt: expires, ...sellerCard(seller), sellerTrusted: trustLevelOf(seller.data()) >= 1, updatedAt: ts });
       return { status: 'active' };
     }
     case 'withdraw':
