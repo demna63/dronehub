@@ -11,6 +11,7 @@ const OUTPUT = resolve('./public/sitemap.xml');
 const staticPages = [
   { url: '/', changefreq: 'daily', priority: 1.0 },
   { url: '/market', changefreq: 'daily', priority: 0.9 },
+  { url: '/marketplace/rules', changefreq: 'monthly', priority: 0.5 },
   { url: '/vlogs', changefreq: 'daily', priority: 0.8 },
   { url: '/tools', changefreq: 'weekly', priority: 0.8 },
   { url: '/tools/fpv-range', changefreq: 'monthly', priority: 0.8 },

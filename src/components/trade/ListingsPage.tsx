@@ -110,6 +110,8 @@ const ListingsPage: React.FC<ListingsPageProps> = ({ currentUser, onLoginRequest
 
       {!open && <p className="rounded-xl border border-white/10 bg-surface-2 p-3 text-sm text-ink-2">{t('listing_closed_notice')}</p>}
 
+      <Link to="/marketplace/rules" className="-mt-2 self-start text-xs font-bold text-accent hover:underline">{t('policy_rules_link')}</Link>
+
       <form role="search" aria-label={t('listing_filters')} onSubmit={(e) => e.preventDefault()}
         className="grid grid-cols-2 gap-3 rounded-2xl border border-line bg-surface p-4 md:grid-cols-4 xl:grid-cols-7">
         <label className="col-span-2 md:col-span-1">

@@ -98,3 +98,17 @@ describe('ListingPage', () => {
     expect(await screen.findByText(/does not exist/)).toBeInTheDocument();
   });
 });
+
+describe('MarketplaceRulesPage', () => {
+  it('renders every rule and source from MARKETPLACE_POLICY, links open safely', async () => {
+    const { default: Page } = await import('./MarketplaceRulesPage');
+    const { MARKETPLACE_POLICY } = await import('../../config/marketplace-policy');
+    const { container } = wrap(<Page />);
+    for (const r of [...MARKETPLACE_POLICY.prohibited, ...MARKETPLACE_POLICY.restricted]) expect(screen.getByText(r.title.en)).toBeInTheDocument();
+    expect(screen.getByText(MARKETPLACE_POLICY.sellerDeclaration.en)).toBeInTheDocument();
+    expect(screen.getByText(MARKETPLACE_POLICY.shippingWarnings.lipo.text.en)).toBeInTheDocument();
+    const links = [...container.querySelectorAll('a[target="_blank"]')];
+    expect(links.length).toBeGreaterThan(0);
+    for (const a of links) expect(a.getAttribute('rel')).toBe('noopener noreferrer');
+  });
+});
