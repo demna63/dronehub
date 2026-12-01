@@ -66,18 +66,40 @@ const ClusteredSpotMarkers: React.FC<Props> = ({ spots, selectedId, onSelect }) 
   return (
     <>
       {spots.map((spot) => (
-        <AdvancedMarker
-          key={spot.id}
-          ref={(marker) => setMarkerRef(marker, spot.id)}
-          position={{ lat: spot.lat, lng: spot.lng }}
-          title={spot.name}
-          zIndex={spot.id === selectedId ? 10 : 1}
-          onClick={() => onSelect(spot)}
-        >
-          <SpotPin type={spot.type} selected={spot.id === selectedId} closed={spot.access === 'closed'} />
-        </AdvancedMarker>
+        <SpotMarker key={spot.id} spot={spot} selected={spot.id === selectedId} onSelect={onSelect} setMarkerRef={setMarkerRef} />
       ))}
     </>
+  );
+};
+
+interface SpotMarkerProps {
+  spot: FlySpot;
+  selected: boolean;
+  onSelect: (spot: FlySpot) => void;
+  setMarkerRef: (marker: google.maps.marker.AdvancedMarkerElement | null, id: string) => void;
+}
+
+/**
+ * One marker with a STABLE ref callback. An inline `ref={(m) => …}` is a new
+ * function every render, so React detaches (null) and re-attaches it each time;
+ * both calls change the marker map, which re-renders, which detaches again —
+ * an infinite update loop (React error #185).
+ */
+const SpotMarker: React.FC<SpotMarkerProps> = ({ spot, selected, onSelect, setMarkerRef }) => {
+  const ref = useCallback(
+    (marker: google.maps.marker.AdvancedMarkerElement | null) => setMarkerRef(marker, spot.id),
+    [setMarkerRef, spot.id],
+  );
+  return (
+    <AdvancedMarker
+      ref={ref}
+      position={{ lat: spot.lat, lng: spot.lng }}
+      title={spot.name}
+      zIndex={selected ? 10 : 1}
+      onClick={() => onSelect(spot)}
+    >
+      <SpotPin type={spot.type} selected={selected} closed={spot.access === 'closed'} />
+    </AdvancedMarker>
   );
 };
 
