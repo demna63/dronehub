@@ -406,6 +406,35 @@ export type DroneBuildDraft = Omit<DroneBuild, 'id' | 'userId' | 'createdAt'>;
 // 10. რუკის ლოკაციები (Map spots)
 // =====================
 
+/** LEARN Q&A (questions/{id}). Status "answered" and the counters are server-set. */
+export interface Question {
+  id: string;
+  authorUid: string;
+  title: string;
+  body: string;
+  lang: 'ka' | 'en';
+  tags?: string[];
+  discipline?: string;
+  /** A build this question is about ("propwash on this build"). */
+  buildId?: string;
+  acceptedAnswerId?: string;
+  status: 'open' | 'answered' | 'closed';
+  answersCount?: number;
+  createdAt?: TimestampLike;
+  updatedAt?: TimestampLike;
+}
+
+export interface Answer {
+  id: string;
+  authorUid: string;
+  body: string;
+  /** Weighted (trust level) sum of ±1 votes — server-owned. */
+  voteScore?: number;
+  voteCount?: number;
+  createdAt?: TimestampLike;
+  updatedAt?: TimestampLike;
+}
+
 /** LEARN: a CLI dump or VTX table the pilot brings back from a tool. Shown as text only. */
 export interface BuildTune {
   kind: 'pid-cli' | 'vtx-table';

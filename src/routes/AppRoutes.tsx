@@ -59,6 +59,8 @@ const EventPage = lazyWithRetry(() => import('../components/events/EventPage'));
 const BuildsPage = lazyWithRetry(() => import('../components/learn/BuildsPage'));
 const BuildPage = lazyWithRetry(() => import('../components/learn/BuildPage'));
 const BuildEditor = lazyWithRetry(() => import('../components/learn/BuildEditor'));
+const QuestionsPage = lazyWithRetry(() => import('../components/qa/QuestionsPage'));
+const QuestionPage = lazyWithRetry(() => import('../components/qa/QuestionPage'));
 const DealsPage = lazyWithRetry(() => import('../components/deals/DealsPage'));
 const ModerationPage = lazyWithRetry(() => import('../components/moderation/ModerationPage'));
 
@@ -219,6 +221,8 @@ const AppRoutes: React.FC<AppRoutesProps> = ({
           <Route path="/builds/new" element={<BuildEditor currentUser={currentUser} onLoginRequest={onLoginRequest} />} />
           <Route path="/builds/:buildId" element={<BuildPage currentUser={currentUser} />} />
           <Route path="/builds/:buildId/edit" element={<BuildEditor currentUser={currentUser} onLoginRequest={onLoginRequest} />} />
+          <Route path="/questions" element={<QuestionsPage currentUser={currentUser} onLoginRequest={onLoginRequest} />} />
+          <Route path="/questions/:questionId" element={<QuestionPage currentUser={currentUser} onLoginRequest={onLoginRequest} />} />
           <Route path="/deals" element={<DealsPage currentUser={currentUser} authPending={authPending} onLoginRequest={onLoginRequest} />} />
           <Route path="/moderation" element={<ModerationPage currentUser={currentUser} authPending={authPending} />} />
           <Route path="/admin" element={authPending ? <RouteFallback /> : <AdminDashboard currentUser={currentUser} posts={posts} />} />

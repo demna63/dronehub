@@ -106,6 +106,12 @@ const BuildPage: React.FC<{ currentUser: User | null }> = ({ currentUser }) => {
         )}
       </section>
 
+      <p>
+        <Link to={`/questions?ask=1&build=${build.id}`} className="text-sm font-bold text-accent hover:underline">{t('qa_ask_about_build')}</Link>
+        {' · '}
+        <Link to={`/questions?build=${build.id}`} className="text-sm font-bold text-accent hover:underline">{t('qa_questions_about_build')}</Link>
+      </p>
+
       <section aria-labelledby="build-tunes" className="space-y-3">
         <h2 id="build-tunes" className="text-base font-extrabold text-ink">{t('build_tunes_title')}</h2>
         {(build.tunes ?? []).length === 0 ? <p className="text-sm text-ink-3">{t('build_tunes_empty')}</p>

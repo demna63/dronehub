@@ -26,6 +26,7 @@ const staticPages = [
   { url: '/map', changefreq: 'weekly', priority: 0.8 },
   { url: '/events', changefreq: 'daily', priority: 0.6 },
   { url: '/builds', changefreq: 'daily', priority: 0.6 },
+  { url: '/questions', changefreq: 'daily', priority: 0.6 },
   { url: '/regulations', changefreq: 'monthly', priority: 0.7 },
 ];
 

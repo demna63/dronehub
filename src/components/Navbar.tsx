@@ -410,6 +410,7 @@ const Navbar: React.FC<NavbarProps> = ({
           <MobileMenuRow to="/chat" onClick={closeMenu}>{t('side_chat')}</MobileMenuRow>
           <MobileMenuRow to="/events" onClick={closeMenu}>{t('nav_events')}</MobileMenuRow>
           <MobileMenuRow to="/builds" onClick={closeMenu}>{t('nav_builds')}</MobileMenuRow>
+          <MobileMenuRow to="/questions" onClick={closeMenu}>{t('nav_questions')}</MobileMenuRow>
           <MobileMenuRow to="/meet" onClick={closeMenu}>{t('nav_meet')}</MobileMenuRow>
           <button
             type="button"
