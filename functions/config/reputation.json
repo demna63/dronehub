@@ -1,5 +1,5 @@
 {
-  "$comment": "Single source of truth for pilot reputation. Read by functions/ (require) and by the SPA via src/config/reputation.ts. Enums are also restated in firestore.rules, which cannot import; src/config/reputation.mirror.test.ts fails the build if they drift. excludedUids: non-pilot accounts (the news-agent bot) that never earn reputation and show no signals. fly: spots and group flights (enums restated in firestore.rules).",
+  "$comment": "Single source of truth for pilot reputation. Read by functions/ (require) and by the SPA via src/config/reputation.ts. Enums are also restated in firestore.rules, which cannot import; src/config/reputation.mirror.test.ts fails the build if they drift. excludedUids: non-pilot accounts (the news-agent bot) that never earn reputation and show no signals. fly: spots and group flights (enums restated in firestore.rules). newsPosts: a post matching any of these (author, source or type) never moves anyone's reputation and is left out of postScoreAvg.",
   "excludedUids": [
     "dronehub-news"
   ],
@@ -106,5 +106,16 @@
     "eventMaxCoHosts": 3,
     "timeZone": "Asia/Tbilisi",
     "minCheckInsForHosted": 2
+  },
+  "newsPosts": {
+    "authorUids": [
+      "dronehub-news"
+    ],
+    "sources": [
+      "news-agent"
+    ],
+    "types": [
+      "news"
+    ]
   }
 }

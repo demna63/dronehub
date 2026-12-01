@@ -54,6 +54,13 @@ const applyRating = async (db, uid, postId, next) => {
       throw new HttpsError('not-found', 'That post no longer exists.');
     }
 
+    // Nobody rates their own post: it would move the post's public score
+    // (it never moved the author's reputation). firestore.rules forbids
+    // client vote writes, so this is the only door.
+    if (postSnap.get('authorId') === uid) {
+      throw new HttpsError('permission-denied', 'own-content', { reason: 'own-content' });
+    }
+
     const previous = voteSnap.exists ? voteSnap.data() : null;
     const current = postSnap.get('telemetry') || {};
 
@@ -71,6 +78,7 @@ const applyRating = async (db, uid, postId, next) => {
       authorUid,
       raterData: raterSnap.exists ? raterSnap.data() : null,
       axes: next,
+      post: postSnap.data(),
     });
     const repPrevious = previous && previous.rep ? previous.rep : null;
 

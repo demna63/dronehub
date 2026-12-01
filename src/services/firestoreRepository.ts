@@ -428,17 +428,6 @@ export const getCollectionDocuments = async (collectionName: string): Promise<Do
   return snapshot.docs.map((document) => ({ id: document.id, ...document.data() }));
 };
 
-export const getUserDroneBuildsFromFirestore = async (userId: string): Promise<DocumentData[]> => {
-  const q = query(
-    collection(db, 'droneBuilds'),
-    where('userId', '==', userId),
-    orderBy('createdAt', 'desc'),
-    limit(COLLECTION_LIMIT),
-  );
-  const snapshot = await getDocs(q);
-  return snapshot.docs.map((document) => ({ id: document.id, ...document.data() }));
-};
-
 export const getPresetsFromFirestore = async (): Promise<DocumentData[]> => {
   const q = query(collection(db, 'presets'), orderBy('createdAt', 'desc'), limit(COLLECTION_LIMIT));
   const snapshot = await getDocs(q);
@@ -457,17 +446,6 @@ export const markNotificationAsReadInFirestore = async (notificationId: string):
   await updateDoc(notificationRef, { read: true });
 };
 
-export const deleteDroneBuildFromFirestore = async (buildId: string): Promise<void> => {
-  if (!isValidId(buildId)) return;
-  await deleteDoc(doc(db, 'droneBuilds', buildId));
-};
-
-export const updateDroneBuildInFirestore = async (buildId: string, buildData: DocumentData): Promise<void> => {
-  if (!isValidId(buildId)) return;
-  const buildRef = doc(db, 'droneBuilds', buildId);
-  await updateDoc(buildRef, sanitizeFirestoreData(buildData));
-};
-
 export const getSTLFilesFromFirestore = async (): Promise<DocumentData[]> => {
   const q = query(collection(db, 'stlFiles'), orderBy('createdAt', 'desc'), limit(COLLECTION_LIMIT));
   const snapshot = await getDocs(q);
@@ -479,8 +457,3 @@ export const addSTLItemToFirestore = async (stlData: DocumentData): Promise<void
   await addDoc(collection(db, 'stlFiles'), payload);
 };
 
-export const addDroneBuildToFirestore = async (buildData: DocumentData): Promise<{ id: string; data: DocumentData }> => {
-  const payload = sanitizeFirestoreData(buildData);
-  const docRef = await addDoc(collection(db, 'droneBuilds'), payload);
-  return { id: docRef.id, data: payload };
-};

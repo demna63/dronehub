@@ -2,12 +2,10 @@ import { serverTimestamp } from 'firebase/firestore';
 import { uploadToStorage } from '../lib/firebase/storage';
 import {
   addCommentToFirestore,
-  addDroneBuildToFirestore,
   addPostToFirestore,
   addSTLItemToFirestore,
   addVlogToFirestore,
   createNotificationInFirestore,
-  deleteDroneBuildFromFirestore,
   deletePostFromFirestore,
   getMeetRoomsFromFirestore,
   getPostsBySearchFromFirestore,
@@ -21,10 +19,8 @@ import {
   getUserTelemetryVote,
   getPresetsFromFirestore,
   getSTLFilesFromFirestore,
-  getUserDroneBuildsFromFirestore,
   getVlogsFromFirestore,
   markNotificationAsReadInFirestore,
-  updateDroneBuildInFirestore,
   updatePostInFirestore,
   updateUserProfileInFirestore,
 } from './firestoreRepository';
@@ -36,7 +32,6 @@ import type {
   PostTelemetryVote,
   VlogEntry,
   MeetRoomData,
-  DroneBuild,
   StlFile,
   StlFileDraft,
 } from '../types';
@@ -458,38 +453,12 @@ try {
     return [];
   },
   
-  async getUserDroneBuilds(userId: string) {
-    return await getUserDroneBuildsFromFirestore(userId);
-  },
-
   async getVlogs(): Promise<VlogEntry[]> {
     return await getVlogsFromFirestore();
   },
   async getMeetRooms(): Promise<MeetRoomData[]> {
     return await getMeetRoomsFromFirestore();
   },
-  async deleteDroneBuild(buildId: string): Promise<void> {
-    await deleteDroneBuildFromFirestore(buildId);
-  },
-
-  async updateDroneBuild(
-    buildId: string,
-    buildData: Partial<DroneBuild>,
-    imageFile?: File,
-  ): Promise<void> {
-    // Only touch `image` when a new file was actually picked. ProfilePage's
-    // edit payload carries no `image` key, so defaulting to '' silently
-    // discarded the existing photo on every save.
-    let imageUrl: string | undefined = typeof buildData.image === 'string' ? buildData.image : undefined;
-    if (imageFile) {
-      imageUrl = await this.uploadImage(imageFile, 'builds');
-    }
-
-    // `sanitizeFirestoreData` strips undefined, so omitting `image` leaves the
-    // stored value untouched rather than overwriting it with an empty string.
-    await updateDroneBuildInFirestore(buildId, { ...buildData, image: imageUrl });
-  },
-  // STL ფაილების წამოღება
   async getSTLFiles(): Promise<StlFile[]> {
     return (await getSTLFilesFromFirestore()) as StlFile[];
   },
@@ -512,35 +481,6 @@ try {
       console.error("Error uploading STL item:", error);
       throw error;
     }
-  },
-
-  async addDroneBuild(
-    buildData: Omit<DroneBuild, 'id' | 'image' | 'createdAt' | 'likes'>,
-    imageFile: File | null,
-    // `createdAt` is excluded from the return type on purpose: the value written
-    // is a `serverTimestamp()` sentinel, which only resolves to a real time once
-    // the document is read back. Handing it to the caller as if it were a
-    // timestamp is how sentinels end up formatted as "Invalid Date".
-  ): Promise<Omit<DroneBuild, 'createdAt'>> {
-    try {
-      let imageUrl = '';
-      if (imageFile) {
-        imageUrl = await this.uploadImage(imageFile, 'builds');
-      }
-
-      const newBuild = {
-        ...buildData,
-        image: imageUrl,
-        createdAt: serverTimestamp(),
-        likes: 0
-      };
-
-      const createdBuild = await addDroneBuildToFirestore(newBuild);
-      const { createdAt: _createdAt, ...persisted } = newBuild;
-      return { id: createdBuild.id, ...persisted };
-    } catch (error) {
-      console.error("Error adding build:", error);
-      throw error;
-    }
   }
+
 };

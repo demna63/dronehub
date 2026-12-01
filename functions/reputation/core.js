@@ -37,6 +37,16 @@ const round = (value, digits = 4) => {
 const EXCLUDED = new Set(CONFIG.excludedUids || []);
 const isExcluded = (uid) => EXCLUDED.has(uid);
 
+/**
+ * A news-agent post: by author, `source` or `type` (config `newsPosts`). Its
+ * ratings stay on the post but never count toward anyone's reputation.
+ */
+const isNewsPost = (post) => Boolean(post) && (
+  (CONFIG.newsPosts.authorUids || []).includes(post.authorId)
+  || (CONFIG.newsPosts.sources || []).includes(post.source)
+  || (CONFIG.newsPosts.types || []).includes(post.type)
+);
+
 const ledgerRef = (db, kind, sourceId) => db.doc(`reputationLedger/${kind}_${sourceId}`);
 
 /** `{ stats: { [pillar]: patch } }` merged into users/{uid}. */
@@ -55,4 +65,4 @@ const recordLedger = (tx, db, kind, sourceId, entry) =>
     ...entry,
   });
 
-module.exports = { CONFIG, FieldValue, voteWeight, trustLevelOf, round, ledgerRef, statsPatch, recordLedger, isExcluded };
+module.exports = { CONFIG, FieldValue, voteWeight, trustLevelOf, round, ledgerRef, statsPatch, recordLedger, isExcluded, isNewsPost };

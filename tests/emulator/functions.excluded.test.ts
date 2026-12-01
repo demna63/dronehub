@@ -4,7 +4,7 @@ import { adminDb, clearEmulator, functionsModule, userStats } from './adminEnv';
 const BOT = 'dronehub-news';
 
 interface RatingModule { applyRating: (db: unknown, uid: string, postId: string, axes: Record<string, number>) => Promise<unknown> }
-interface LearnModule { countBuild: (db: unknown, id: string) => Promise<string> }
+interface LearnModule { syncBuild: (db: unknown, id: string) => Promise<string> }
 interface TradeModule { countReview: (db: unknown, id: string) => Promise<string>; completeDeal: (db: unknown, id: string) => Promise<string> }
 interface RecentModule { recomputeRecent: (db: unknown) => Promise<unknown> }
 interface BackfillModule {
@@ -44,8 +44,8 @@ describe('the news bot earns no reputation', () => {
   });
 
   it('builds and reviews are not counted', async () => {
-    await adminDb.doc('droneBuilds/b1').set({ userId: BOT, name: 'x' });
-    expect(await learn.countBuild(adminDb, 'b1')).toBe('skipped');
+    await adminDb.doc('builds/b1').set({ ...{ ownerUid: 'x', status: 'published', visibility: 'public', photos: ['https://x/1.jpg'], parts: [{ category: 'frame', brand: 'a', model: 'b' }, { category: 'motors', brand: 'a', model: 'b' }, { category: 'fc', brand: 'a', model: 'b' }], title: 'x' }, ownerUid: BOT });
+    expect(await learn.syncBuild(adminDb, 'b1')).toBe('unchanged');
     await adminDb.doc('reviews/d_pilot').set({ dealId: 'd', authorUid: 'pilot', subjectUid: BOT, rating: 5, body: '' });
     expect(await trade.countReview(adminDb, 'd_pilot')).toBe('skipped');
   });

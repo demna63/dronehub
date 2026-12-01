@@ -387,14 +387,121 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    match /droneBuilds/{buildId} {
+    // ---- LEARN: builds -----------------------------------------------------
+    // Shape of `spec` is BuildSpec v1 (src/contracts/buildSpec.ts). The rules
+    // check its frame; the client validator and the counting trigger check the
+    // rest — an invalid part or photo is stored but never counted.
+    function buildFields() {
+      return ['ownerUid', 'title', 'description', 'lang', 'discipline', 'photos', 'spec',
+              'parts', 'tunes', 'visibility', 'status', 'createdAt', 'updatedAt'];
+    }
+
+    function buildDocumentOk() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(buildFields())
+        && d.title is string && d.title.size() > 0 && d.title.size() <= 120
+        && withinSize('description', 5000)
+        && d.lang in ['ka', 'en']
+        && (!('discipline' in d) || d.discipline in disciplineIds())
+        && d.visibility in ['public', 'unlisted']
+        && d.status in ['draft', 'published']
+        && (!('photos' in d) || (d.photos is list && d.photos.size() <= 10))
+        && (!('parts' in d) || (d.parts is list && d.parts.size() <= 40))
+        && (!('tunes' in d) || (d.tunes is list && d.tunes.size() <= 10))
+        && (!('spec' in d) || (d.spec is map && d.spec.v == 1
+              && d.spec.firmware in ['betaflight', 'inav']
+              && d.spec.frame is map && d.spec.motor is map
+              && d.spec.prop is map && d.spec.battery is map));
+    }
+
+    function buildVisibleToAll(b) {
+      return b.status == 'published';
+    }
+
+    match /builds/{buildId} {
+      // A published build is readable by link (public or unlisted); only
+      // public ones may be listed, so unlisted builds stay off every list.
+      allow get: if buildVisibleToAll(resource.data)
+        || isOwner(resource.data.ownerUid) || isModerator() || isAdmin();
+      allow list: if (resource.data.status == 'published' && resource.data.visibility == 'public')
+        || isOwner(resource.data.ownerUid) || isModerator() || isAdmin();
+      allow create: if isAuthenticated()
+        && !isRestricted()
+        && request.resource.data.ownerUid == request.auth.uid
+        && buildDocumentOk();
+      allow update: if isAuthenticated()
+        && !isRestricted()
+        && resource.data.ownerUid == request.auth.uid
+        && request.resource.data.ownerUid == resource.data.ownerUid
+        && buildDocumentOk();
+      allow delete: if isOwner(resource.data.ownerUid) || isModerator() || isAdmin();
+    }
+
+    // ---- LEARN: Q&A ---------------------------------------------------------
+    // acceptedAnswerId, answersCount, answer votes and the "answered" status are
+    // server-owned (acceptAnswer / voteAnswer / onAnswer* in functions).
+    function questionTextOk() {
+      let d = request.resource.data;
+      return d.title is string && d.title.size() >= 5 && d.title.size() <= 200
+        && d.body is string && d.body.size() > 0 && d.body.size() <= 10000
+        && d.lang in ['ka', 'en']
+        && (!('tags' in d) || (d.tags is list && d.tags.size() <= 8))
+        && (!('discipline' in d) || d.discipline in disciplineIds())
+        && (!('buildId' in d) || (d.buildId is string && d.buildId.size() <= 128));
+    }
+
+    match /questions/{questionId} {
       allow read: if true;
       allow create: if isAuthenticated()
-        && request.resource.data.userId == request.auth.uid
-        && withinSize('name', 200);
-      allow update: if isAdmin()
-        || isOwnerEdit('userId', ['name', 'frame', 'motors', 'fc_esc', 'vtx', 'camera', 'status', 'image', 'updatedAt']);
-      allow delete: if isOwner(resource.data.userId) || isAdmin();
+        && !isRestricted()
+        && request.resource.data.authorUid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['authorUid', 'title', 'body', 'lang', 'tags', 'discipline', 'buildId', 'status', 'createdAt'])
+        && request.resource.data.status == 'open'
+        && questionTextOk();
+      // The author edits the text or closes / reopens. Reopening restores what
+      // the server last set: answered if an answer is accepted, else open.
+      allow update: if isOwnerEdit('authorUid', ['title', 'body', 'tags', 'discipline', 'buildId', 'status', 'updatedAt'])
+        && !isRestricted()
+        && questionTextOk()
+        && (request.resource.data.status == resource.data.status
+          || request.resource.data.status == 'closed'
+          || (resource.data.status == 'closed'
+            && request.resource.data.status == (resource.data.get('acceptedAnswerId', null) != null ? 'answered' : 'open')));
+      // An author deletes a question nobody has answered; moderators any.
+      allow delete: if (isOwner(resource.data.authorUid) && resource.data.get('answersCount', 0) == 0)
+        || isModerator() || isAdmin();
+
+      match /answers/{answerId} {
+        allow read: if true;
+        allow create: if isAuthenticated()
+          && !isRestricted()
+          && request.resource.data.authorUid == request.auth.uid
+          && request.resource.data.keys().hasOnly(['authorUid', 'body', 'createdAt'])
+          && request.resource.data.body is string
+          && request.resource.data.body.size() > 0
+          && request.resource.data.body.size() <= 10000
+          && get(/databases/$(database)/documents/questions/$(questionId)).data.status != 'closed';
+        allow update: if isOwnerEdit('authorUid', ['body', 'updatedAt'])
+          && !isRestricted()
+          && request.resource.data.body is string
+          && request.resource.data.body.size() > 0
+          && request.resource.data.body.size() <= 10000;
+        allow delete: if isOwner(resource.data.authorUid) || isModerator() || isAdmin();
+
+        match /votes/{uid} {
+          allow read: if isOwner(uid);
+          allow write: if false;
+        }
+      }
+    }
+
+    // Retired hangar (replaced by builds/*). Read-only until
+    // scripts/migrate-learn.mjs has moved every document; the Admin SDK
+    // migration bypasses these rules.
+    match /droneBuilds/{buildId} {
+      allow read: if true;
+      allow create, update: if false;
+      allow delete: if isAdmin();
     }
 
     match /spots/{spotId} {

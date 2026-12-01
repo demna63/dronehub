@@ -10,7 +10,7 @@
     "deploy": "npm run build && firebase deploy",
     "lint": "node ./node_modules/eslint/bin/eslint.js . --ext ts,tsx,js --report-unused-disable-directives --max-warnings 0",
     "test": "vitest run",
-    "test:emulator": "firebase emulators:exec --only firestore,auth --project demo-dronehub \"vitest run --config vitest.emulator.config.ts\"",
+    "test:emulator": "firebase emulators:exec --only firestore,auth,storage --project demo-dronehub \"vitest run --config vitest.emulator.config.ts\"",
     "preview": "vite preview",
     "deploy:hosting": "node scripts/deploy-hosting.mjs",
     "backup": "node scripts/backup-firestore.mjs && node scripts/backup-storage.mjs",

@@ -35,6 +35,7 @@ const aggregate = (entries) => {
       case 'checkin': r.fly.checkIns += 1; break;
       case 'hosted': r.fly.eventsHosted += 1; break;
       case 'build': r.learn.builds += 1; break;
+      case 'accepted': r.learn.acceptedAnswers += 1; break;
       case 'vote': {
         const w = Number(e.weight) || 0;
         r.learn.postScoreCount += 1;

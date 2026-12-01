@@ -409,6 +409,8 @@ const Navbar: React.FC<NavbarProps> = ({
           <h2 className="px-0.5 pt-2.5 text-xs font-bold text-ink-3">{t('side_community')}</h2>
           <MobileMenuRow to="/chat" onClick={closeMenu}>{t('side_chat')}</MobileMenuRow>
           <MobileMenuRow to="/events" onClick={closeMenu}>{t('nav_events')}</MobileMenuRow>
+          <MobileMenuRow to="/builds" onClick={closeMenu}>{t('nav_builds')}</MobileMenuRow>
+          <MobileMenuRow to="/questions" onClick={closeMenu}>{t('nav_questions')}</MobileMenuRow>
           <MobileMenuRow to="/meet" onClick={closeMenu}>{t('nav_meet')}</MobileMenuRow>
           <button
             type="button"
