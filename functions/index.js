@@ -17,6 +17,9 @@ const spotGeo = require('./fly/spotGeo');
 const qa = require('./reputation/qa');
 const deals = require('./trade/deals');
 const listings = require('./trade/listings');
+const photos = require('./trade/photos');
+const { onObjectFinalized } = require('firebase-functions/v2/storage');
+const { getStorage } = require('firebase-admin/storage');
 const { getAuth } = require('firebase-admin/auth');
 const { onSchedule } = require('firebase-functions/v2/scheduler');
 const { TELEMETRY, clampRating, applyRating } = require('./rating');
@@ -300,6 +303,21 @@ exports.listingAction = onCall({ region: 'us-central1', cors: true }, (request) 
   const { listingId, action } = request.data || {};
   if (typeof listingId !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(listingId)) throw new HttpsError('invalid-argument', 'bad-listingId');
   return listings.listingAction(db, { uid, listingId, action });
+});
+
+// Listing photos: strip EXIF/GPS, resize, WebP; the original is deleted
+// (functions/trade/photos.js). Runs in the bucket's default region.
+exports.onListingPhotoUploaded = onObjectFinalized({ memory: '1GiB', timeoutSeconds: 120 }, (event) => {
+  if (!photos.INBOX.test(event.data.name || '')) return null;
+  return photos.handleListingUpload(db, getStorage().bucket(event.data.bucket), event.data);
+});
+
+exports.removeListingPhoto = onCall({ region: 'us-central1', cors: true }, (request) => {
+  const uid = request.auth && request.auth.uid;
+  if (!uid) throw new HttpsError('unauthenticated', 'Sign in.');
+  const { listingId, index } = request.data || {};
+  if (typeof listingId !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(listingId)) throw new HttpsError('invalid-argument', 'bad-listingId');
+  return photos.removeListingPhoto(db, getStorage().bucket(), { uid, listingId, index: Number(index) });
 });
 
 exports.expireListings = onSchedule(

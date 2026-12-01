@@ -46,3 +46,26 @@ describe('listings', () => {
     await assertFails(as('seller').doc('config/marketplace').set({ listingsEnabled: true }));
   });
 });
+
+describe('Storage: listing photos', () => {
+  const store = (uid: string | null) => (uid ? env.authenticatedContext(uid) : env.unauthenticatedContext()).storage();
+  const put = (ref: { put: (d: Uint8Array, m: object) => PromiseLike<unknown> }, size: number, contentType: string) =>
+    Promise.resolve(ref.put(new Uint8Array(size), { contentType }));
+
+  beforeEach(async () => { await env.clearStorage(); });
+
+  it('the seller drops an image into their private inbox, which nobody can read', async () => {
+    await assertSucceeds(put(store('seller').ref('listing-uploads/seller/l1/a.jpg'), 1024, 'image/jpeg'));
+    await assertFails(store('seller').ref('listing-uploads/seller/l1/a.jpg').getMetadata());
+    await assertFails(store(null).ref('listing-uploads/seller/l1/a.jpg').getMetadata());
+  });
+
+  it.each([
+    ["someone else's inbox", 'mallory', 'listing-uploads/seller/l1/a.jpg', 1024, 'image/jpeg'],
+    ['a non-image', 'seller', 'listing-uploads/seller/l1/a.html', 1024, 'text/html'],
+    ['over 15 MB', 'seller', 'listing-uploads/seller/l1/a.jpg', 15 * 1024 * 1024 + 1, 'image/jpeg'],
+    ['straight into the public folder', 'seller', 'listings/seller/l1/a.webp', 1024, 'image/webp'],
+  ])('refuses %s', async (_l, uid, path, size, type) => {
+    await assertFails(put(store(uid).ref(path), size, type));
+  });
+});

@@ -82,6 +82,21 @@ service firebase.storage {
       allow delete: if isAuthenticated() && request.auth.uid == userId;
     }
 
+    // TRADE listing photos. The browser writes only to a private inbox; the
+    // onListingPhotoUploaded function strips EXIF/GPS, resizes and publishes
+    // the WebP under listings/, then deletes the original. Nobody reads the
+    // inbox and nobody but the function writes listings/.
+    match /listing-uploads/{userId}/{listingId}/{fileName} {
+      allow read: if false;
+      allow create: if isAuthenticated() && request.auth.uid == userId
+        && isImage() && request.resource.size <= 15 * 1024 * 1024;
+    }
+
+    match /listings/{userId}/{listingId}/{fileName} {
+      allow read: if true;
+      allow write: if false;
+    }
+
     match /{allPaths=**} {
       allow read, write: if false;
     }
