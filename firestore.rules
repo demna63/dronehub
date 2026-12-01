@@ -436,6 +436,42 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // ---- TRADE: threads ---------------------------------------------------------
+    // One thread per listing + buyer, opened by the startThread callable (daily
+    // cap for new accounts). Only the two participants read it; they write
+    // messages and clear their OWN unread counter, nothing else.
+    function threadOf(threadId) {
+      return get(/databases/$(database)/documents/threads/$(threadId)).data;
+    }
+
+    match /threads/{threadId} {
+      allow get, list: if isAuthenticated() && request.auth.uid in resource.data.participants;
+      allow create, delete: if false;
+      allow update: if isAuthenticated()
+        && request.auth.uid in resource.data.participants
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['unread'])
+        && request.resource.data.unread[request.auth.uid] == 0
+        && request.resource.data.unread.keys().hasOnly(resource.data.unread.keys())
+        && request.resource.data.unread[resource.data.participants[0] == request.auth.uid
+             ? resource.data.participants[1] : resource.data.participants[0]]
+           == resource.data.unread[resource.data.participants[0] == request.auth.uid
+             ? resource.data.participants[1] : resource.data.participants[0]];
+
+      match /messages/{messageId} {
+        allow read: if isAuthenticated() && request.auth.uid in threadOf(threadId).participants;
+        allow create: if isAuthenticated()
+          && !isRestricted()
+          && request.auth.uid in threadOf(threadId).participants
+          && request.resource.data.keys().hasOnly(['senderUid', 'body', 'createdAt'])
+          && request.resource.data.senderUid == request.auth.uid
+          && request.resource.data.body is string
+          && request.resource.data.body.size() > 0
+          && request.resource.data.body.size() <= 2000
+          && request.resource.data.createdAt == request.time;
+        allow update, delete: if false;
+      }
+    }
+
     // ---- LEARN: builds -----------------------------------------------------
     // Shape of `spec` is BuildSpec v1 (src/contracts/buildSpec.ts). The rules
     // check its frame; the client validator and the counting trigger check the

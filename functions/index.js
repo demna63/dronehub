@@ -18,6 +18,7 @@ const qa = require('./reputation/qa');
 const deals = require('./trade/deals');
 const listings = require('./trade/listings');
 const photos = require('./trade/photos');
+const threads = require('./trade/threads');
 const { onObjectFinalized } = require('firebase-functions/v2/storage');
 const { getStorage } = require('firebase-admin/storage');
 const { getAuth } = require('firebase-admin/auth');
@@ -319,6 +320,19 @@ exports.removeListingPhoto = onCall({ region: 'us-central1', cors: true }, (requ
   if (typeof listingId !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(listingId)) throw new HttpsError('invalid-argument', 'bad-listingId');
   return photos.removeListingPhoto(db, getStorage().bucket(), { uid, listingId, index: Number(index) });
 });
+
+// Threads (functions/trade/threads.js)
+exports.startThread = onCall({ region: 'us-central1', cors: true }, (request) => {
+  const uid = request.auth && request.auth.uid;
+  if (!uid) throw new HttpsError('unauthenticated', 'Sign in.');
+  const { listingId, body } = request.data || {};
+  return threads.startThread(db, { uid, listingId, body });
+});
+
+exports.onThreadMessageCreated = onDocumentCreated(
+  { document: 'threads/{threadId}/messages/{messageId}', region: FIRESTORE_REGION },
+  (event) => threads.fanOutMessage(db, event.params),
+);
 
 exports.expireListings = onSchedule(
   { schedule: 'every 60 minutes', timeZone: 'Asia/Tbilisi', region: FIRESTORE_REGION, timeoutSeconds: 300 },

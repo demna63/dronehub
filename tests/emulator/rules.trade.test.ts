@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
 import { assertFails, assertSucceeds, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
+import { serverTimestamp } from 'firebase/firestore';
 import { createRulesEnv, seed } from './rulesEnv';
 
 let env: RulesTestEnvironment;
@@ -67,5 +68,44 @@ describe('Storage: listing photos', () => {
     ['straight into the public folder', 'seller', 'listings/seller/l1/a.webp', 1024, 'image/webp'],
   ])('refuses %s', async (_l, uid, path, size, type) => {
     await assertFails(put(store(uid).ref(path), size, type));
+  });
+});
+
+describe('threads', () => {
+  const thread = { listingId: 'active', buyerUid: 'buyer', sellerUid: 'seller', participants: ['buyer', 'seller'], unread: { buyer: 2, seller: 3 } };
+  beforeEach(async () => {
+    await seed(env, {
+      'users/bad': { id: 'bad', restricted: true },
+      'threads/t1': thread,
+      'threads/t2': { ...thread, buyerUid: 'bad', participants: ['bad', 'seller'], unread: { bad: 0, seller: 0 } },
+      'threads/t1/messages/m1': { senderUid: 'buyer', body: 'hi' },
+    });
+  });
+  const msg = (senderUid: string, extra: Record<string, unknown> = {}) => ({ senderUid, body: 'Is it available?', createdAt: serverTimestamp(), ...extra });
+
+  it("only the two participants read a thread and its messages", async () => {
+    await assertSucceeds(as('buyer').doc('threads/t1').get());
+    await assertSucceeds(as('seller').doc('threads/t1/messages/m1').get());
+    await assertFails(as('stranger').doc('threads/t1').get());
+    await assertFails(as('stranger').doc('threads/t1/messages/m1').get());
+    await assertFails(as('stranger').collection('threads').where('participants', 'array-contains', 'buyer').get());
+    await assertSucceeds(as('buyer').collection('threads').where('participants', 'array-contains', 'buyer').get());
+  });
+
+  it('participants write messages as themselves; nobody else, no extra fields, ≤2000 chars', async () => {
+    await assertSucceeds(as('seller').collection('threads/t1/messages').add(msg('seller')));
+    await assertFails(as('stranger').collection('threads/t1/messages').add(msg('stranger')));
+    await assertFails(as('buyer').collection('threads/t1/messages').add(msg('seller')));
+    await assertFails(as('buyer').collection('threads/t1/messages').add(msg('buyer', { fanout: true })));
+    await assertFails(as('buyer').collection('threads/t1/messages').add(msg('buyer', { body: 'x'.repeat(2001) })));
+    await assertFails(as('bad').collection('threads/t2/messages').add(msg('bad')));
+  });
+
+  it('a participant clears only their own unread counter', async () => {
+    await assertSucceeds(as('buyer').doc('threads/t1').update({ 'unread.buyer': 0 }));
+    await assertFails(as('buyer').doc('threads/t1').update({ 'unread.seller': 0 }));
+    await assertFails(as('buyer').doc('threads/t1').update({ 'unread.buyer': 5 }));
+    await assertFails(as('buyer').doc('threads/t1').update({ lastMessagePreview: 'x' }));
+    await assertFails(as('buyer').collection('threads').add(thread));
   });
 });
