@@ -23,6 +23,7 @@ vi.mock('firebase/firestore', () => ({
 }));
 vi.mock('./moderation/ReportButton', () => ({ default: () => null }));
 vi.mock('./profile/PhoneVerificationCard', () => ({ default: () => null }));
+vi.mock('./learn/ProfileBuildsGrid', () => ({ default: () => null }));
 vi.mock('./EditProfileModal', () => ({
   default: ({ isOpen }: { isOpen: boolean }) => (isOpen ? <div role="dialog">editor</div> : null),
 }));

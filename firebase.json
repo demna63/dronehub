@@ -35,11 +35,11 @@
         }
       },
       {
-        "regex": "^/(?:admin|chat|deals|map|moderation|marketplace|regulations|saved|search|market|(?:meet|wiki|events)(?:/[^/]+)?|spots/[^/]+|(?:vlogs|blogs|tools)(?:/.*)?|(?:c|category|u)/[^/]+|market/category/[^/]+)$",
+        "regex": "^/(?:admin|chat|deals|map|moderation|marketplace|regulations|saved|search|market|(?:meet|wiki|events)(?:/[^/]+)?|spots/[^/]+|builds(?:/[^/]+(?:/edit)?)?|(?:vlogs|blogs|tools)(?:/.*)?|(?:c|category|u)/[^/]+|market/category/[^/]+)$",
         "destination": "/app-shell.html"
       },
       {
-        "regex": "^/en(?:/(?:admin|chat|deals|map|moderation|marketplace|regulations|saved|search|market|(?:meet|wiki|events)(?:/[^/]+)?|spots/[^/]+|(?:vlogs|blogs|tools)(?:/.*)?|(?:c|category|u)/[^/]+|market/category/[^/]+))?$",
+        "regex": "^/en(?:/(?:admin|chat|deals|map|moderation|marketplace|regulations|saved|search|market|(?:meet|wiki|events)(?:/[^/]+)?|spots/[^/]+|builds(?:/[^/]+(?:/edit)?)?|(?:vlogs|blogs|tools)(?:/.*)?|(?:c|category|u)/[^/]+|market/category/[^/]+))?$",
         "destination": "/app-shell-en.html"
       }
     ],

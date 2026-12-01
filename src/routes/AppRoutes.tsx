@@ -56,6 +56,9 @@ const MeetRoom = lazyWithRetry(() => import('../components/MeetRoom'));
 const NotFound = lazyWithRetry(() => import('../components/NotFound'));
 const EventsPage = lazyWithRetry(() => import('../components/events/EventsPage'));
 const EventPage = lazyWithRetry(() => import('../components/events/EventPage'));
+const BuildsPage = lazyWithRetry(() => import('../components/learn/BuildsPage'));
+const BuildPage = lazyWithRetry(() => import('../components/learn/BuildPage'));
+const BuildEditor = lazyWithRetry(() => import('../components/learn/BuildEditor'));
 const DealsPage = lazyWithRetry(() => import('../components/deals/DealsPage'));
 const ModerationPage = lazyWithRetry(() => import('../components/moderation/ModerationPage'));
 
@@ -212,6 +215,10 @@ const AppRoutes: React.FC<AppRoutesProps> = ({
           <Route path="/meet/:roomId" element={<OnRouteMount run={fetchMeetRooms}><MeetRoomPage rooms={meetRooms} user={currentUser} onLoginRequest={onLoginRequest} /></OnRouteMount>} />
           <Route path="/events" element={<EventsPage currentUser={currentUser} onLoginRequest={onLoginRequest} />} />
           <Route path="/events/:eventId" element={<EventPage currentUser={currentUser} onLoginRequest={onLoginRequest} />} />
+          <Route path="/builds" element={<BuildsPage currentUser={currentUser} onLoginRequest={onLoginRequest} />} />
+          <Route path="/builds/new" element={<BuildEditor currentUser={currentUser} onLoginRequest={onLoginRequest} />} />
+          <Route path="/builds/:buildId" element={<BuildPage currentUser={currentUser} />} />
+          <Route path="/builds/:buildId/edit" element={<BuildEditor currentUser={currentUser} onLoginRequest={onLoginRequest} />} />
           <Route path="/deals" element={<DealsPage currentUser={currentUser} authPending={authPending} onLoginRequest={onLoginRequest} />} />
           <Route path="/moderation" element={<ModerationPage currentUser={currentUser} authPending={authPending} />} />
           <Route path="/admin" element={authPending ? <RouteFallback /> : <AdminDashboard currentUser={currentUser} posts={posts} />} />

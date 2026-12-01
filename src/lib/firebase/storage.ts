@@ -32,3 +32,23 @@ export const uploadToStorage = async (path: string, file: Blob): Promise<string>
   const result = await sdk.uploadBytes(fileRef, file);
   return sdk.getDownloadURL(result.ref);
 };
+
+/** Uploads with an explicit content type (rules check it, e.g. text/plain tunes). */
+export const uploadToStorageAs = async (path: string, file: Blob, contentType: string): Promise<string> => {
+  const { storage, sdk } = await loadStorage();
+  const result = await sdk.uploadBytes(sdk.ref(storage, path), file, { contentType });
+  return sdk.getDownloadURL(result.ref);
+};
+
+/** A small text object (≤ maxBytes) as a string. */
+export const readStorageText = async (path: string, maxBytes: number): Promise<string> => {
+  const { storage, sdk } = await loadStorage();
+  const bytes = await sdk.getBytes(sdk.ref(storage, path), maxBytes);
+  return new TextDecoder('utf-8').decode(bytes);
+};
+
+/** Removes the caller's own file (rules allow it only in their own folder). */
+export const deleteFromStorage = async (path: string): Promise<void> => {
+  const { storage, sdk } = await loadStorage();
+  await sdk.deleteObject(sdk.ref(storage, path));
+};
