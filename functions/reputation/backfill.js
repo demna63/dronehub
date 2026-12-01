@@ -9,7 +9,7 @@
  * Running it twice changes nothing the second time.
  *
  * What it does
- *   1. builds        → stats.learn.builds + ledger `build_{id}`
+ *   1. builds        → stats.learn.builds + ledger `build_{id}` (qualifying builds/* only)
  *   2. post votes    → stats.learn.postScore* (weighted by the rater's trust
  *                      level, self-ratings excluded), `rep` + `postAuthorId`
  *                      on each vote (so a later re-rate subtracts correctly),
@@ -24,7 +24,7 @@
  */
 const { FieldValue } = require('firebase-admin/firestore');
 const { voteWeight, trustLevelOf, ledgerRef, isExcluded } = require('./core');
-const { voteContribution, nextPostScore } = require('./learn');
+const { voteContribution, nextPostScore, buildQualifies } = require('./learn');
 
 /** Exact place names (lower-cased, trimmed) → region id. Ambiguous text maps to nothing. */
 const PLACE_TO_REGION = new Map(Object.entries({
@@ -68,11 +68,12 @@ const planBackfill = async (db) => {
   const skipped = { buildsWithoutProfile: 0, legacyVotesWithoutAxes: 0, selfRatings: 0, votesOnMissingPosts: 0 };
 
   // 1. builds
-  const builds = await db.collection('droneBuilds').get();
+  const builds = await db.collection('builds').get();
   for (const b of builds.docs) {
-    const uid = b.get('userId');
+    // Same rule as the onLearnBuildWritten trigger: published, public, ≥3 parts, ≥1 photo.
+    if (!buildQualifies(b.data())) continue;
+    const uid = b.get('ownerUid');
     if (!users.has(uid)) { skipped.buildsWithoutProfile += 1; continue; }
-    if (isExcluded(uid)) continue;
     learnOf(uid).builds += 1;
     ledger.push({ kind: 'build', sourceId: b.id, entry: { uid, pillar: 'learn', at: b.get('createdAt') || null } });
   }

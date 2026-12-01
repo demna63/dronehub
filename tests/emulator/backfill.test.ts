@@ -23,9 +23,10 @@ const seed = async () => {
     adminDb.doc('users/alice').set({ id: 'alice', name: 'alice', location: 'თბილისი' }),
     adminDb.doc('users/bob').set({ id: 'bob', name: 'bob', location: 'Rustaveli Ave 12' }),
     adminDb.doc('users/carol').set({ id: 'carol', name: 'carol', trustLevel: 2 }),
-    adminDb.doc('droneBuilds/b1').set({ userId: 'alice', name: '5"' }),
-    adminDb.doc('droneBuilds/b2').set({ userId: 'alice', name: '3"' }),
-    adminDb.doc('droneBuilds/b3').set({ userId: 'ghost', name: 'x' }),
+    adminDb.doc('builds/b1').set({ ownerUid: 'alice', status: 'published', visibility: 'public', photos: ['https://x/1.jpg'], parts: [{ category: 'frame', brand: 'a', model: 'b' }, { category: 'motors', brand: 'a', model: 'b' }, { category: 'fc', brand: 'a', model: 'b' }], title: 'x' }),
+    adminDb.doc('builds/b2').set({ ownerUid: 'alice', status: 'published', visibility: 'public', photos: ['https://x/1.jpg'], parts: [{ category: 'frame', brand: 'a', model: 'b' }, { category: 'motors', brand: 'a', model: 'b' }, { category: 'fc', brand: 'a', model: 'b' }], title: 'x' }),
+    adminDb.doc('builds/b3').set({ ownerUid: 'ghost', status: 'published', visibility: 'public', photos: ['https://x/1.jpg'], parts: [{ category: 'frame', brand: 'a', model: 'b' }, { category: 'motors', brand: 'a', model: 'b' }, { category: 'fc', brand: 'a', model: 'b' }], title: 'x' }),
+    adminDb.doc('builds/b4').set({ ...{ ownerUid: 'alice', status: 'published', visibility: 'public', photos: ['https://x/1.jpg'], parts: [{ category: 'frame', brand: 'a', model: 'b' }, { category: 'motors', brand: 'a', model: 'b' }, { category: 'fc', brand: 'a', model: 'b' }], title: 'x' }, visibility: 'unlisted' }), // never counted
     adminDb.doc('posts/p1').set({ authorId: 'alice', title: 't', telemetry: { utility: 160, skill: 160, vision: 160, count: 2 }, telemetryScore: 60 }),
     adminDb.doc('posts/p1/votes/bob').set({ userId: 'bob', utility: 60, skill: 60, vision: 60 }),     // trust 0 → 0.5
     adminDb.doc('posts/p1/votes/carol').set({ userId: 'carol', utility: 100, skill: 100, vision: 100 }), // trust 2 → 1

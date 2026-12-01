@@ -4,7 +4,7 @@ import { adminDb, clearEmulator, functionsModule, recentOf, userStats } from './
 interface RecentModule {
   recomputeRecent: (db: unknown, nowMs?: number) => Promise<{ updated: number; zeroed: number; entries: number }>;
 }
-interface LearnModule { countBuild: (db: unknown, id: string) => Promise<string> }
+interface LearnModule { syncBuild: (db: unknown, id: string) => Promise<string> }
 interface RatingModule { applyRating: (db: unknown, uid: string, postId: string, axes: Record<string, number>) => Promise<unknown> }
 interface FlyModule {
   checkIn: (db: unknown, input: Record<string, unknown>) => Promise<unknown>;
@@ -35,8 +35,8 @@ beforeEach(async () => {
 
 describe('every counting transaction leaves a dated ledger entry', () => {
   it('build, vote, check-in, hosted, deal and review', async () => {
-    await adminDb.doc('droneBuilds/b1').set({ userId: 'alice', name: 'x' });
-    await learn.countBuild(adminDb, 'b1');
+    await adminDb.doc('builds/b1').set({ ownerUid: 'alice', status: 'published', visibility: 'public', photos: ['https://x/1.jpg'], parts: [{ category: 'frame', brand: 'a', model: 'b' }, { category: 'motors', brand: 'a', model: 'b' }, { category: 'fc', brand: 'a', model: 'b' }], title: 'x' });
+    await learn.syncBuild(adminDb, 'b1');
 
     await adminDb.doc('posts/p1').set({ authorId: 'alice', telemetry: { utility: 0, skill: 0, vision: 0, count: 0 }, telemetryScore: 50 });
     await applyRating(adminDb, 'bob', 'p1', { utility: 80, skill: 80, vision: 80 });

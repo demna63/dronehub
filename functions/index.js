@@ -263,13 +263,11 @@ const adjustCommentCount = async (postId, delta) => {
 // =============================================================================
 // REPUTATION — LEARN (functions/reputation/learn.js holds the logic and tests)
 // =============================================================================
-const buildOptions = { document: 'droneBuilds/{buildId}', region: FIRESTORE_REGION };
-
-exports.onBuildCreated = onDocumentCreated(buildOptions, (event) =>
-  learn.countBuild(db, event.params.buildId));
-
-exports.onBuildDeleted = onDocumentDeleted(buildOptions, (event) =>
-  learn.uncountBuild(db, event.params.buildId));
+// builds/{id}: +1 while published + public + ≥3 parts + ≥1 photo, −1 when that
+// stops being true. droneBuilds (the old hangar) is retired by
+// scripts/migrate-learn.mjs and no longer counted.
+exports.onLearnBuildWritten = onDocumentWritten({ document: 'builds/{buildId}', region: FIRESTORE_REGION }, (event) =>
+  learn.syncBuild(db, event.params.buildId));
 
 // =============================================================================
 // REPUTATION — FLY (functions/reputation/fly.js)
