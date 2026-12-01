@@ -23,6 +23,7 @@ import { db } from '../lib/firebase';
 import type { Comment, MeetRoomData, Post, PostTelemetryVote, User, VlogEntry } from '../types';
 import { pickAllowedProfileFields } from '../utils/userProfileAllowlist';
 import { SEARCH_SCAN_LIMIT, searchPosts } from '../utils/search';
+import { isMarketItem } from '../constants/market';
 
 /**
  * True only for `{}` literals — not for class instances.
@@ -166,7 +167,11 @@ export const getPostPageFromFirestore = async ({
   const docs = hasMore ? snapshot.docs.slice(0, pageSize) : snapshot.docs;
 
   return {
-    posts: docs.map((document) => ({ id: document.id, ...document.data() }) as Post),
+    // Legacy marketplace posts: classifieds moved to listings/* and these are
+    // migrated as drafts; no new ones can be written (firestore.rules).
+    posts: docs
+      .map((document) => ({ id: document.id, ...document.data() }) as Post)
+      .filter((post) => !isMarketItem(post.category)),
     cursor: docs.length > 0 ? docs[docs.length - 1] : null,
     hasMore,
   };

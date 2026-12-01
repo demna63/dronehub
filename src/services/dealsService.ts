@@ -6,19 +6,17 @@ import {
   query,
   serverTimestamp,
   setDoc,
-  updateDoc,
   where,
 } from 'firebase/firestore';
 import { db } from '../lib/firebase';
-import type { Deal, PrivateContact } from '../types';
+import type { Deal, DealStatus, PrivateContact } from '../types';
 
 /**
  * TRADE: deals, reviews and private contact.
  *
- * The client writes only what firestore.rules allows a party to write: open a
- * request, accept / decline / cancel, confirm its OWN half, review once both
- * have confirmed. Completion, counting and contact access are the server's
- * (functions/reputation/trade.js).
+ * Deal transitions are callables (dealAction); the client writes only its own
+ * review once the deal is completed, and its own private contact. Counting
+ * and contact access are the server's (functions/reputation/trade.js).
  */
 
 export const dealIdFor = (listingId: string, buyerUid: string): string => `${listingId}_${buyerUid}`;
@@ -42,40 +40,38 @@ export const listMyDeals = async (uid: string): Promise<Deal[]> => {
   return snap.docs.map((d) => asDeal(d.id, d.data()));
 };
 
-/** Ask the seller for contact; reopens a cancelled request with confirmations reset. */
-export const requestDeal = async (listingId: string, sellerUid: string, buyerUid: string): Promise<void> => {
-  const ref = doc(db, 'deals', dealIdFor(listingId, buyerUid));
-  const existing = await getDoc(ref).catch(() => null);
-  if (existing?.exists()) {
-    await updateDoc(ref, {
-      status: 'requested',
-      confirmedBy: { buyer: false, seller: false },
-      updatedAt: serverTimestamp(),
-    });
-    return;
-  }
-  await setDoc(ref, {
-    listingId,
-    buyerUid,
-    sellerUid,
-    participants: [buyerUid, sellerUid],
-    status: 'requested',
-    confirmedBy: { buyer: false, seller: false },
-    createdAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
-  });
+export type DealActionName = 'request' | 'accept' | 'decline' | 'cancel' | 'confirm';
+
+export interface DealActionResult { dealId: string; status: DealStatus; listingStatus: string }
+
+/**
+ * Every deal transition goes through the dealAction callable, which applies
+ * the state machine (functions/trade/dealMachine.js) to the deal and its
+ * listing in one transaction. `request` takes the listing id; the rest the deal id.
+ */
+export const dealAction = async (action: DealActionName, target: { listingId?: string; dealId?: string }): Promise<DealActionResult> => {
+  const { getCallable } = await import('../lib/firebase/functions');
+  const call = await getCallable<{ action: string; listingId?: string; dealId?: string }, DealActionResult>('dealAction');
+  return (await call({ action, ...target })).data;
 };
 
-export const setDealStatus = (dealId: string, status: 'active' | 'cancelled'): Promise<void> =>
-  updateDoc(doc(db, 'deals', dealId), { status, updatedAt: serverTimestamp() });
+export const requestDeal = (listingId: string) => dealAction('request', { listingId });
+export const acceptDeal = (dealId: string) => dealAction('accept', { dealId });
+export const declineDeal = (dealId: string) => dealAction('decline', { dealId });
+export const cancelDeal = (dealId: string) => dealAction('cancel', { dealId });
+export const confirmDeal = (dealId: string) => dealAction('confirm', { dealId });
 
-/** Confirm the caller's own half. The other half is sent unchanged — the rules check that. */
-export const confirmMyHalf = (deal: Deal, uid: string): Promise<void> => {
-  const role = roleIn(deal, uid);
-  return updateDoc(doc(db, 'deals', deal.id), {
-    confirmedBy: { ...deal.confirmedBy, [role]: true },
-    updatedAt: serverTimestamp(),
-  });
+/** Translation key for a refused transition (the server sends a machine reason). */
+export const dealErrorKey = (error: unknown): string => {
+  const reason = (error as { details?: { reason?: string } })?.details?.reason;
+  switch (reason) {
+    case 'listing-reserved': return 'deal_err_reserved';
+    case 'listing-unavailable': return 'deal_err_unavailable';
+    case 'own-listing': return 'deal_err_own';
+    case 'restricted': return 'deal_err_restricted';
+    case 'already-confirmed': return 'deal_err_already_confirmed';
+    default: return 'deal_action_failed';
+  }
 };
 
 // ---------------------------------------------------------------------------

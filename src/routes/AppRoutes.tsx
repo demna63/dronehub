@@ -42,7 +42,12 @@ const Feed = lazyWithRetry(() => import('../components/Feed'));
 const PostPage = lazyWithRetry(() => import('../components/PostPage'));
 const ProfilePage = lazyWithRetry(() => import('../components/ProfilePage'));
 const RegulationsWiki = lazyWithRetry(() => import('../components/RegulationsWiki'));
-const MarketplaceList = lazyWithRetry(() => import('../components/MarketplaceList'));
+const ListingsPage = lazyWithRetry(() => import('../components/trade/ListingsPage'));
+const ListingPage = lazyWithRetry(() => import('../components/trade/ListingPage'));
+const ListingEditor = lazyWithRetry(() => import('../components/trade/ListingEditor'));
+const MyListingsPage = lazyWithRetry(() => import('../components/trade/MyListingsPage'));
+const InboxPage = lazyWithRetry(() => import('../components/trade/InboxPage'));
+const ThreadPage = lazyWithRetry(() => import('../components/trade/ThreadPage'));
 const GlobalChat = lazyWithRetry(() => import('../components/GlobalChat'));
 const ToolsHub = lazyWithRetry(() => import('../components/ToolsHub'));
 const AdminDashboard = lazyWithRetry(() => import('../components/AdminDashboard'));
@@ -65,7 +70,6 @@ const DealsPage = lazyWithRetry(() => import('../components/deals/DealsPage'));
 const ModerationPage = lazyWithRetry(() => import('../components/moderation/ModerationPage'));
 
 const CreatePostModal = lazyWithRetry(() => import('../components/CreatePostModal'));
-const CreateMarketItemModal = lazyWithRetry(() => import('../components/CreateMarketItemModal'));
 
 interface AppRoutesProps {
   currentUser: User | null;
@@ -79,13 +83,9 @@ interface AppRoutesProps {
   feedProps: FeedProps;
   onLoginRequest: () => void;
   onOpenCreatePost: () => void;
-  onOpenMarketModal: () => void;
   onCreatePostModalClose: () => void;
-  onMarketModalClose: () => void;
   onCreatePostSuccess: () => void;
-  onMarketItemSuccess: () => void;
   isCreateOpen: boolean;
-  isMarketModalOpen: boolean;
   fetchVlogs: () => void;
   fetchMeetRooms: () => void;
   onAddVlog: (vlog: VlogEntry) => Promise<void>;
@@ -139,13 +139,9 @@ const AppRoutes: React.FC<AppRoutesProps> = ({
   feedProps,
   onLoginRequest,
   onOpenCreatePost: _onOpenCreatePost,
-  onOpenMarketModal,
   onCreatePostModalClose,
-  onMarketModalClose,
   onCreatePostSuccess,
-  onMarketItemSuccess,
   isCreateOpen,
-  isMarketModalOpen,
   fetchVlogs,
   fetchMeetRooms,
   onAddVlog,
@@ -205,11 +201,15 @@ const AppRoutes: React.FC<AppRoutesProps> = ({
           <Route path="/tools/*" element={<ToolsHub />} />
           <Route path="/vlogs/*" element={<OnRouteMount run={fetchVlogs}><VlogSection vlogs={vlogs} currentUser={currentUser} onLoginClick={onLoginRequest} onOpenRoom={(id) => navigate(`/vlogs/${id}`)} onAddVlog={onAddVlog} onUpdateVlog={onUpdateVlog} onDeleteVlog={onDeleteVlog} /></OnRouteMount>} />
           <Route path="/blogs/*" element={<Navigate to="/vlogs" replace />} />
-          {/* The marketplace runs its own paged query — see useMarketItems.
-              It used to filter the shared feed array, which showed only the
-              listings that happened to be in the currently loaded posts. */}
-          <Route path="/market" element={<MarketplaceList currentUser={currentUser} onLoginRequest={onLoginRequest} onCreateListing={onOpenMarketModal} />} />
-          <Route path="/market/category/:categoryId" element={<MarketplaceList currentUser={currentUser} onLoginRequest={onLoginRequest} onCreateListing={onOpenMarketModal} />} />
+          {/* TRADE classifieds (listings/*): reads are direct, every write a callable. */}
+          <Route path="/market" element={<ListingsPage currentUser={currentUser} onLoginRequest={onLoginRequest} />} />
+          <Route path="/market/category/:categoryId" element={<ListingsPage currentUser={currentUser} onLoginRequest={onLoginRequest} />} />
+          <Route path="/market/new" element={<ListingEditor currentUser={currentUser} authPending={authPending} onLoginRequest={onLoginRequest} />} />
+          <Route path="/market/mine" element={<MyListingsPage currentUser={currentUser} authPending={authPending} onLoginRequest={onLoginRequest} />} />
+          <Route path="/market/listing/:listingId" element={<ListingPage currentUser={currentUser} onLoginRequest={onLoginRequest} />} />
+          <Route path="/market/listing/:listingId/edit" element={<ListingEditor currentUser={currentUser} authPending={authPending} onLoginRequest={onLoginRequest} />} />
+          <Route path="/inbox" element={<InboxPage currentUser={currentUser} authPending={authPending} onLoginRequest={onLoginRequest} />} />
+          <Route path="/inbox/:threadId" element={<ThreadPage currentUser={currentUser} authPending={authPending} onLoginRequest={onLoginRequest} />} />
           <Route path="/map" element={<SpotsMapPage currentUser={currentUser} onLoginClick={onLoginRequest} />} />
           <Route path="/spots/:spotId" element={<SpotPage currentUser={currentUser} onLoginRequest={onLoginRequest} />} />
           <Route path="/chat" element={authPending ? <RouteFallback /> : currentUser ? <GlobalChat currentUser={currentUser} onUserClick={(id) => navigate(`/u/${id}`)} onLoginClick={onLoginRequest} /> : <Navigate to="/" replace />} />
@@ -233,9 +233,6 @@ const AppRoutes: React.FC<AppRoutesProps> = ({
       <Suspense fallback={null}>
         {isCreateOpen && currentUser && (
           <CreatePostModal onClose={onCreatePostModalClose} onPostCreated={onCreatePostSuccess} currentUser={currentUser} />
-        )}
-        {isMarketModalOpen && currentUser && (
-          <CreateMarketItemModal onClose={onMarketModalClose} onItemCreated={onMarketItemSuccess} currentUser={currentUser} />
         )}
       </Suspense>
     </ErrorBoundary>

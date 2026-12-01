@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { marketplaceOpen } from '../../config/marketplace-policy';
 import NotFound from '../NotFound';
 import BuildSpecTable from './BuildSpecTable';
 import TuneViewer from './TuneViewer';
@@ -121,6 +122,9 @@ const BuildPage: React.FC<{ currentUser: User | null }> = ({ currentUser }) => {
       {(mine || isModerator) && (
         <div className="flex flex-wrap gap-2 border-t border-line pt-4">
           {mine && <Link to={`/builds/${build.id}/edit`} className={`${OUTLINE} inline-flex items-center`}>{t('build_edit')}</Link>}
+          {mine && marketplaceOpen() && (
+            <Link to={`/market/new?build=${encodeURIComponent(build.id)}`} className={`${OUTLINE} inline-flex items-center`}>{t('build_sell')}</Link>
+          )}
           {confirmDelete ? (
             <>
               <button type="button" disabled={busy} onClick={() => { void remove(); }} className="h-9 rounded-[10px] bg-red-600 px-3 text-sm font-bold text-white hover:bg-red-500 disabled:opacity-60">{t('build_delete_confirm')}</button>

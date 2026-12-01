@@ -15,6 +15,13 @@ const phone = require('./reputation/phone');
 const rsvp = require('./fly/rsvp');
 const spotGeo = require('./fly/spotGeo');
 const qa = require('./reputation/qa');
+const deals = require('./trade/deals');
+const listings = require('./trade/listings');
+const photos = require('./trade/photos');
+const threads = require('./trade/threads');
+const reports = require('./trade/reports');
+const { onObjectFinalized } = require('firebase-functions/v2/storage');
+const { getStorage } = require('firebase-admin/storage');
 const { getAuth } = require('firebase-admin/auth');
 const { onSchedule } = require('firebase-functions/v2/scheduler');
 const { TELEMETRY, clampRating, applyRating } = require('./rating');
@@ -269,6 +276,81 @@ const adjustCommentCount = async (postId, delta) => {
 // scripts/migrate-learn.mjs and no longer counted.
 exports.onLearnBuildWritten = onDocumentWritten({ document: 'builds/{buildId}', region: FIRESTORE_REGION }, (event) =>
   learn.syncBuild(db, event.params.buildId));
+
+// =============================================================================
+// TRADE — deals (functions/trade/dealMachine.js + deals.js)
+// =============================================================================
+exports.dealAction = onCall({ region: 'us-central1', cors: true }, (request) => {
+  const uid = request.auth && request.auth.uid;
+  if (!uid) throw new HttpsError('unauthenticated', 'Sign in.');
+  const { action, listingId, dealId } = request.data || {};
+  if (typeof action !== 'string') throw new HttpsError('invalid-argument', 'action is required.');
+  return deals.dealAction(db, { uid, action, listingId, dealId });
+});
+
+// TRADE — listings (functions/trade/listings.js). Clients never write listings.
+exports.saveListing = onCall({ region: 'us-central1', cors: true }, (request) => {
+  const uid = request.auth && request.auth.uid;
+  if (!uid) throw new HttpsError('unauthenticated', 'Sign in.');
+  const { listingId, fields } = request.data || {};
+  if (listingId !== undefined && listingId !== null && (typeof listingId !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(listingId))) {
+    throw new HttpsError('invalid-argument', 'bad-listingId');
+  }
+  return listings.saveListing(db, { uid, listingId: listingId || null, fields });
+});
+
+exports.listingAction = onCall({ region: 'us-central1', cors: true }, (request) => {
+  const uid = request.auth && request.auth.uid;
+  if (!uid) throw new HttpsError('unauthenticated', 'Sign in.');
+  const { listingId, action } = request.data || {};
+  if (typeof listingId !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(listingId)) throw new HttpsError('invalid-argument', 'bad-listingId');
+  return listings.listingAction(db, { uid, listingId, action });
+});
+
+// Listing photos: strip EXIF/GPS, resize, WebP; the original is deleted
+// (functions/trade/photos.js). Runs in the bucket's default region.
+exports.onListingPhotoUploaded = onObjectFinalized({ memory: '1GiB', timeoutSeconds: 120 }, (event) => {
+  if (!photos.INBOX.test(event.data.name || '')) return null;
+  return photos.handleListingUpload(db, getStorage().bucket(event.data.bucket), event.data);
+});
+
+exports.removeListingPhoto = onCall({ region: 'us-central1', cors: true }, (request) => {
+  const uid = request.auth && request.auth.uid;
+  if (!uid) throw new HttpsError('unauthenticated', 'Sign in.');
+  const { listingId, index } = request.data || {};
+  if (typeof listingId !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(listingId)) throw new HttpsError('invalid-argument', 'bad-listingId');
+  return photos.removeListingPhoto(db, getStorage().bucket(), { uid, listingId, index: Number(index) });
+});
+
+// Threads (functions/trade/threads.js)
+exports.startThread = onCall({ region: 'us-central1', cors: true }, (request) => {
+  const uid = request.auth && request.auth.uid;
+  if (!uid) throw new HttpsError('unauthenticated', 'Sign in.');
+  const { listingId, body } = request.data || {};
+  return threads.startThread(db, { uid, listingId, body });
+});
+
+exports.onThreadMessageCreated = onDocumentCreated(
+  { document: 'threads/{threadId}/messages/{messageId}', region: FIRESTORE_REGION },
+  (event) => threads.fanOutMessage(db, event.params),
+);
+
+// Reports: ≥3 distinct reports hide a listing until a moderator decides.
+exports.onReportCreated = onDocumentCreated({ document: 'reports/{reportId}', region: FIRESTORE_REGION }, (event) =>
+  reports.onReportCreated(db, event.params.reportId));
+
+exports.moderateListing = onCall({ region: 'us-central1', cors: true }, (request) => {
+  const uid = request.auth && request.auth.uid;
+  if (!uid) throw new HttpsError('unauthenticated', 'Sign in.');
+  const { listingId, action } = request.data || {};
+  if (typeof listingId !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(listingId)) throw new HttpsError('invalid-argument', 'bad-listingId');
+  return reports.moderateListing(db, { callerUid: uid, callerIsModerator: request.auth.token.moderator === true, listingId, action });
+});
+
+exports.expireListings = onSchedule(
+  { schedule: 'every 60 minutes', timeZone: 'Asia/Tbilisi', region: FIRESTORE_REGION, timeoutSeconds: 300 },
+  async () => { console.log('expireListings', await listings.expireListings(db)); },
+);
 
 // =============================================================================
 // LEARN — Q&A (functions/reputation/qa.js)

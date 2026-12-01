@@ -30,6 +30,7 @@ import type { FeedProps } from './components/Feed';
 import { useAppData } from './hooks/useAppData';
 import { APP_SCROLL_ID } from './utils/appScroll';
 import { useLanguage } from './contexts/useLanguage';
+import { marketplaceOpen } from './config/marketplace-policy';
 
 const App: React.FC = () => {
   const { t } = useLanguage();
@@ -38,7 +39,6 @@ const App: React.FC = () => {
   const [categories] = useState<Category[]>(INITIAL_CATEGORIES);
   const [isAuthOpen, setIsAuthOpen] = useState(false);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
-  const [isMarketModalOpen, setIsMarketModalOpen] = useState(false);
 
   const {
     currentUser,
@@ -140,7 +140,8 @@ const App: React.FC = () => {
   };
 
   const handleCreatePost = () => currentUser ? setIsCreateOpen(true) : handleLoginRequest();
-  const handleCreateMarketItem = () => currentUser ? setIsMarketModalOpen(true) : handleLoginRequest();
+  // Classifieds have their own editor; while the marketplace is closed the add button posts as usual.
+  const handleCreateMarketItem = () => (currentUser ? (marketplaceOpen() ? navigate('/market/new') : handleCreatePost()) : handleLoginRequest());
 
   // --- Feed shared props ---
   /**
@@ -216,13 +217,9 @@ const App: React.FC = () => {
     fetchMeetRooms,
     onLoginRequest: handleLoginRequest,
     onOpenCreatePost: handleCreatePost,
-    onOpenMarketModal: handleCreateMarketItem,
     onCreatePostModalClose: () => setIsCreateOpen(false),
-    onMarketModalClose: () => setIsMarketModalOpen(false),
     onCreatePostSuccess: () => { setIsCreateOpen(false); fetchPosts(); },
-    onMarketItemSuccess: () => { setIsMarketModalOpen(false); fetchPosts(); },
     isCreateOpen,
-    isMarketModalOpen,
     onAddVlog: async (vlog: VlogEntry) => { setVlogs(prev => [vlog, ...prev]); },
     onUpdateVlog: (id: string, data: Partial<VlogEntry>) => setVlogs(prev => prev.map(v => v.id === id ? { ...v, ...data } : v)),
     onDeleteVlog: (id: string) => setVlogs(prev => prev.filter(v => v.id !== id)),

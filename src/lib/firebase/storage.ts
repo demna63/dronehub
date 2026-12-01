@@ -40,6 +40,15 @@ export const uploadToStorageAs = async (path: string, file: Blob, contentType: s
   return sdk.getDownloadURL(result.ref);
 };
 
+/**
+ * Uploads without asking for a download URL — for write-only inboxes the
+ * server processes and deletes (listing-uploads/), which nobody may read.
+ */
+export const uploadWithoutUrl = async (path: string, file: Blob, contentType: string): Promise<void> => {
+  const { storage, sdk } = await loadStorage();
+  await sdk.uploadBytes(sdk.ref(storage, path), file, { contentType });
+};
+
 /** A small text object (≤ maxBytes) as a string. */
 export const readStorageText = async (path: string, maxBytes: number): Promise<string> => {
   const { storage, sdk } = await loadStorage();

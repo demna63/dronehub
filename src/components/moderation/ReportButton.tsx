@@ -43,8 +43,11 @@ const ReportButton: React.FC<ReportButtonProps> = ({ currentUser, targetType, ta
     try {
       await fileReport(currentUser.id, targetType, targetId, reason, details);
       setSent(true);
-    } catch {
-      showToast(t('report_failed'), 'error');
+    } catch (error) {
+      // The report id is fixed per member and target: a refusal here means
+      // this member already reported it, which is the outcome they wanted.
+      if ((error as { code?: string }).code === 'permission-denied') setSent(true);
+      else showToast(t('report_failed'), 'error');
     } finally {
       setBusy(false);
     }

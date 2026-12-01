@@ -12,8 +12,11 @@ const service = vi.hoisted(() => ({
   listMyDeals: vi.fn(),
   getContact: vi.fn(),
   hasReviewed: vi.fn(),
-  setDealStatus: vi.fn(),
-  confirmMyHalf: vi.fn(),
+  acceptDeal: vi.fn(),
+  declineDeal: vi.fn(),
+  cancelDeal: vi.fn(),
+  confirmDeal: vi.fn(),
+  dealErrorKey: () => 'deal_action_failed',
   submitReview: vi.fn(),
   requestDeal: vi.fn(),
   saveMyContact: vi.fn(),
@@ -63,7 +66,7 @@ describe('DealsPage', () => {
     service.listMyDeals.mockResolvedValue([deal({})]);
     renderAs('seller');
     fireEvent.click(await screen.findByRole('button', { name: 'Accept' }));
-    await waitFor(() => expect(service.setDealStatus).toHaveBeenCalledWith('l1_buyer', 'active'));
+    await waitFor(() => expect(service.acceptDeal).toHaveBeenCalledWith('l1_buyer'));
     expect(screen.getByRole('button', { name: 'Decline' })).toBeInTheDocument();
     expect(screen.queryByText('+995 buyer')).toBeNull();
   });
@@ -75,8 +78,8 @@ describe('DealsPage', () => {
     expect(screen.queryByRole('button', { name: 'Accept' })).toBeNull();
   });
 
-  it("an active deal: each side sees the other's contact and confirms only its own half", async () => {
-    service.listMyDeals.mockResolvedValue([deal({ status: 'active', confirmedBy: { buyer: true, seller: false } })]);
+  it("an accepted deal: each side sees the other's contact and confirms only its own half", async () => {
+    service.listMyDeals.mockResolvedValue([deal({ status: 'accepted', confirmedBy: { buyer: true, seller: false } })]);
     renderAs('buyer');
     expect(await screen.findByText('+995 seller')).toBeInTheDocument();
     expect(screen.getByText('Waiting for the other side to confirm.')).toBeInTheDocument();

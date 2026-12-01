@@ -36,7 +36,6 @@ import type {
   StlFileDraft,
 } from '../types';
 import { ratePost } from './telemetryService';
-import { MARKET_CATEGORY } from '../constants/market';
 import { PRIOR_MEAN } from '../utils/telemetry';
 import { buildFacets, toFacet } from '../utils/facets';
 
@@ -237,69 +236,6 @@ try {
   // ---------------------------------------------------------
   // 4. MARKETPLACE
   // ---------------------------------------------------------
-
-  async addMarketItem(data: {
-    title: string;
-    price: number;
-    subCategory: string;
-    condition: string;
-    brand: string;
-    location: string;
-    content: string;
-    image: File | ProcessedImage | null;
-    /** Only these three fields are persisted; the rest of `User` is not stored on a listing. */
-    author: Pick<User, 'id' | 'name' | 'avatar'>;
-  }) {
-    try {
-      const uploaded = data.image ? await apiService.uploadImageWithMeta(data.image, 'market') : null;
-      const imageUrl = uploaded?.url ?? '';
-      const marketTags = ['market', data.subCategory, data.brand].filter(Boolean);
-
-      const newItem = {
-        title: data.title,
-        price: Number(data.price),
-        content: data.content,
-        category: MARKET_CATEGORY,
-        subCategory: data.subCategory,
-        condition: data.condition,
-        brand: data.brand,
-        location: data.location,
-        // No `phone`: a seller's number lives in users/{uid}/private/contact
-        // and reaches a buyer only through an accepted deal (firestore.rules).
-        image: imageUrl,
-        ...(uploaded && uploaded.width > 0 && uploaded.height > 0
-          ? { imageWidth: uploaded.width, imageHeight: uploaded.height }
-          : {}),
-        
-        authorId: data.author.id,
-        author: data.author.name,
-        authorAvatar: data.author.avatar || '',
-        
-        views: 0,
-        commentsCount: 0,
-        comments: [],
-        likes: 0,
-
-        // Listings live in the same `posts` collection, so they must satisfy the
-        // same create rule. Without these a market listing is rejected outright.
-        telemetry: { utility: 0, skill: 0, vision: 0, count: 0 },
-        telemetryScore: PRIOR_MEAN,
-
-        createdAt: serverTimestamp(),
-        tags: marketTags,
-        facets: buildFacets({
-          category: MARKET_CATEGORY,
-          subCategory: data.subCategory,
-          tags: marketTags,
-        }),
-      };
-
-      await addPostToFirestore(newItem);
-    } catch (error) {
-      console.error("Error adding market item:", error);
-      throw error;
-    }
-  },
 
   /**
    * Uploads an image and returns its URL together with intrinsic dimensions.

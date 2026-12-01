@@ -1,10 +1,11 @@
 import React from 'react';
-import { Bookmark, CalendarDays, Flag, Handshake, MessageSquare, Scale, Shield, UserCircle, Users, Wrench, HelpCircle } from 'lucide-react';
+import { Bookmark, CalendarDays, Flag, Handshake, Inbox, MessageSquare, Scale, Shield, Store, UserCircle, Users, Wrench, HelpCircle } from 'lucide-react';
 import { User } from '../types';
 import { useLanguage } from '../contexts/useLanguage';
 import { isUserAdmin } from '../utils/authUtils';
 import { useIsModerator } from '../hooks/useIsModerator';
 import { useCategoryCounts } from '../hooks/useCategoryCounts';
+import { useMyThreads } from '../hooks/useMyThreads';
 import SidebarNavSection, { SidebarNavItem } from './SidebarNavSection';
 import EcosystemLinksNav from './EcosystemLinksNav';
 import { SIDEBAR_CATEGORIES } from '../constants/navigation';
@@ -30,15 +31,25 @@ const Sidebar: React.FC<SidebarProps> = ({ currentUser, authPending = false, aut
   const { t } = useLanguage();
   const counts = useCategoryCounts(CATEGORY_IDS);
   const isModerator = useIsModerator(currentUser?.id);
+  const { unread } = useMyThreads(currentUser?.id);
 
   return (
     <nav aria-label={t('landmark_navigation')} className="flex flex-col gap-6">
       {/* Same height as the section below, so categories do not jump when it appears. */}
-      {/* Heading + three 38px rows with 2px gaps. */}
-      {authPending && authHint && <div aria-hidden="true" className="h-[142px]" />}
+      {/* Heading + five 38px rows with 2px gaps. */}
+      {authPending && authHint && <div aria-hidden="true" className="h-[222px]" />}
       {currentUser && (
         <SidebarNavSection title={t('side_my_space')}>
           <SidebarNavItem to="/saved" icon={Bookmark} label={t('route_saved')} />
+          <SidebarNavItem
+            to="/inbox"
+            icon={Inbox}
+            label={t('route_inbox')}
+            trailing={unread > 0 ? (
+              <span className="rounded-full bg-accent-fill px-1.5 text-xs font-bold tabular-nums text-white" aria-label={t('inbox_unread', { count: unread })}>{unread}</span>
+            ) : undefined}
+          />
+          <SidebarNavItem to="/market/mine" icon={Store} label={t('listing_my')} />
           <SidebarNavItem to="/deals" icon={Handshake} label={t('nav_deals')} />
           <SidebarNavItem to={`/u/${currentUser.id}`} icon={UserCircle} label={t('nav_profile')} />
         </SidebarNavSection>

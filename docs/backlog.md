@@ -59,3 +59,35 @@ Belongs to the PID calculator (pid-dronehub.ge), not dronehub.ge.
 - Delete the retired `droneBuilds` documents once the migration is verified.
 - Optional: remove the 16 self-ratings that predate the no-self-rating rule and
   recompute those posts' scores (production data change — needs approval).
+
+# TRADE (classifieds) — out of scope for the first version
+
+## Online payment / escrow
+No money moves through the site. Deals end with an in-person meeting and a
+mutual confirmation.
+
+## Delivery / courier
+No shipping integration. Meeting in person is the only flow the UI supports.
+
+## Push / email notifications
+New messages and deal changes show only as the in-app unread count.
+
+## Price history
+Listings keep only the current price.
+
+## Full-text search
+Listings filter by category, condition, region, price and verified seller.
+No text search across titles/descriptions.
+
+## Image deduplication
+The same photo can appear on several listings; no perceptual hashing.
+
+## Auctions
+Fixed price (optionally "negotiable") only.
+
+## Smaller follow-ups
+- The marketplace stays closed until `functions/config/marketplace-policy.json`
+  is written and reviewed by the owner (`reviewed: true`), then
+  `node scripts/set-marketplace.mjs --enable`.
+- After migrating, decide whether to delete the old marketplace posts and their
+  original images (production data change — needs approval).
