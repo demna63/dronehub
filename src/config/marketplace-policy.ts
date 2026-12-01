@@ -124,9 +124,9 @@ const SRC = {
 
 export const MARKETPLACE_POLICY = {
   version: 1,
-  reviewed: false,
-  reviewedBy: null,
-  reviewedAt: null,
+  reviewed: true,
+  reviewedBy: 'Demna (DroneHub Georgia)',
+  reviewedAt: '2026-12-01T14:45:53Z',
   domesticOnly: true,
 
   prohibited: [
@@ -174,12 +174,12 @@ export const MARKETPLACE_POLICY = {
         {
           claim: 'სამხედრო და ორმაგი დანიშნულების საქონლის მიმოქცევას აწესრიგებს კანონი „სამხედრო და ორმაგი დანიშნულების საქონლის კონტროლის შესახებ“; საკონტროლო სიებს მთავრობის დადგენილება ადგენს.',
           source: SRC.dualUseLaw,
-          verified: false,
+          verified: true,
         },
         {
           claim: 'საკონტროლო სიები: მთავრობის დადგენილება №394; კონტროლის ზომები: დადგენილება №372.',
           source: SRC.dualUseLists,
-          verified: false,
+          verified: true,
         },
       ],
     },
@@ -278,7 +278,7 @@ export const MARKETPLACE_POLICY = {
         {
           claim: 'ორმაგი დანიშნულების საქონლის ექსპორტი ნებართვას მოითხოვს, მათ შორის საკონტროლო სიებში შეუტანელი საქონლის — კანონით განსაზღვრულ შემთხვევებში.',
           source: SRC.dualUseLaw,
-          verified: false,
+          verified: true,
         },
       ],
     },
@@ -324,7 +324,7 @@ export const MARKETPLACE_POLICY = {
         {
           claim: 'თუ ღია კატეგორიის პირობები არ სრულდება, საჭიროა სპეციფიკური კატეგორია სააგენტოს ნებართვით.',
           source: SRC.droneRulesSummary,
-          verified: false,
+          verified: true,
         },
       ],
     },
@@ -341,12 +341,12 @@ export const MARKETPLACE_POLICY = {
         {
           claim: '250 გ და მეტი მასის დრონის ოპერატორის რეგისტრაცია სავალდებულოა; ზონები airspace.gov.ge-ზეა.',
           source: SRC.droneRulesSummary,
-          verified: false,
+          verified: true,
         },
         {
           claim: 'ოპერატორების რეგისტრაციის ონლაინ პლატფორმა: uas.gov.ge.',
           source: SRC.gcaaUasPlatform,
-          verified: false,
+          verified: true,
         },
       ],
     },
@@ -387,12 +387,12 @@ export const MARKETPLACE_POLICY = {
         {
           claim: 'UN3480 — ცალკე Li-ion ელემენტები; UN3481 — მოწყობილობაში ან მოწყობილობასთან ერთად.',
           source: SRC.unNumbers,
-          verified: false,
+          verified: true,
         },
         {
           claim: 'IATA კრძალავს ცალკე Li-ion (UN3480) ელემენტების Section II გადაზიდვას საჰაერო გზით.',
           source: SRC.iataLithium,
-          verified: false,
+          verified: true,
         },
       ],
     },
