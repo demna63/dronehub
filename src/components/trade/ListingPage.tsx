@@ -4,7 +4,6 @@ import { doc, getDoc } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
 import { useLanguage } from '../../contexts/useLanguage';
 import { useToast } from '../../contexts/useToast';
-import { MARKETPLACE_POLICY, restrictionFor } from '../../config/marketplace-policy';
 import { getListing, listingAction, listingErrorKey, type ListingActionName } from '../../services/listingsService';
 import { messageFits, startThread, threadErrorKey, threadIdFor } from '../../services/threadsService';
 import { MARKETPLACE } from '../../config/marketplace';
@@ -183,8 +182,6 @@ const ListingPage: React.FC<ListingPageProps> = ({ currentUser, onLoginRequest }
   }
 
   const isSeller = currentUser?.id === listing.sellerUid;
-  const restriction = restrictionFor(listing.category);
-  const lipo = listing.category === 'battery' ? MARKETPLACE_POLICY.shippingWarnings.lipo[language] : '';
   // A migrated draft may still lack category/condition/region until the seller picks them.
   const facts: Array<[string, string]> = [
     ...(listing.condition ? [[t('listing_condition'), t(conditionKey(listing.condition))] as [string, string]] : []),
@@ -217,8 +214,6 @@ const ListingPage: React.FC<ListingPageProps> = ({ currentUser, onLoginRequest }
         {listing.buildId && (
           <Link to={`/builds/${listing.buildId}`} className={`${BTN_OUTLINE}`}>{t('listing_view_build')}</Link>
         )}
-        {restriction?.warning[language] && <p role="note" className="rounded-xl border border-white/10 p-3 text-xs text-ink-2">{restriction.warning[language]}</p>}
-        {lipo && <p role="note" className="rounded-xl border border-white/10 p-3 text-xs text-ink-2">{lipo}</p>}
       </div>
 
       <aside className="space-y-4">

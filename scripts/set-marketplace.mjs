@@ -6,8 +6,7 @@
  *   node scripts/set-marketplace.mjs --enable     # refused while the policy is not reviewed
  *   node scripts/set-marketplace.mjs --disable
  *
- * The document also carries the prohibited categories, because firestore.rules
- * cannot read the JSON file. Re-run --enable after every policy change.
+ * Run `node scripts/build-functions-shared.mjs` first (it bundles the policy).
  */
 import { createRequire } from 'node:module';
 import { existsSync, readFileSync } from 'node:fs';
@@ -15,7 +14,8 @@ import { existsSync, readFileSync } from 'node:fs';
 const require = createRequire(new URL('../functions/package.json', import.meta.url));
 const { initializeApp, cert } = require('firebase-admin/app');
 const { getFirestore, FieldValue } = require('firebase-admin/firestore');
-const POLICY = require('./config/marketplace-policy.json');
+// Same policy code as the SPA, bundled by scripts/build-functions-shared.mjs.
+const { MARKETPLACE_POLICY: POLICY, isMarketplaceOpen } = require('./generated/shared.js');
 
 const KEY_PATH = './firebase-service-account.json';
 if (process.env.FIRESTORE_EMULATOR_HOST) initializeApp({ projectId: process.env.GCLOUD_PROJECT || 'demo-dronehub' });
@@ -27,11 +27,11 @@ const ref = getFirestore().doc('config/marketplace');
 const arg = process.argv[2];
 
 if (arg === '--enable') {
-  if (POLICY.reviewed !== true) {
-    console.error('Refused: functions/config/marketplace-policy.json has reviewed !== true.');
+  if (!isMarketplaceOpen()) {
+    console.error('Refused: src/config/marketplace-policy.ts is not open (reviewed, reviewedBy, reviewedAt and every reference verified).');
     process.exit(1);
   }
-  await ref.set({ listingsEnabled: true, policyVersion: POLICY.version, prohibitedCategories: POLICY.prohibitedCategories, updatedAt: FieldValue.serverTimestamp() });
+  await ref.set({ listingsEnabled: true, policyVersion: POLICY.version, updatedAt: FieldValue.serverTimestamp() });
   console.log(`config/marketplace: listings ENABLED (policy v${POLICY.version}).`);
 } else if (arg === '--disable') {
   await ref.set({ listingsEnabled: false, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
@@ -39,5 +39,5 @@ if (arg === '--enable') {
 } else {
   const snap = await ref.get();
   console.log(snap.exists ? snap.data() : 'config/marketplace does not exist (listings disabled).');
-  console.log(`policy reviewed: ${POLICY.reviewed}, version ${POLICY.version}`);
+  console.log(`policy open: ${isMarketplaceOpen()}, version ${POLICY.version}`);
 }

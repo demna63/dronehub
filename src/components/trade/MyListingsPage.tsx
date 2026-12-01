@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import PageHeader from '../PageHeader';
 import ListingCard from './ListingCard';
 import { useLanguage } from '../../contexts/useLanguage';
-import { marketplaceOpen } from '../../config/marketplace-policy';
+import { isMarketplaceOpen } from '../../config/marketplace-policy';
 import { activeListingLimit } from '../../config/marketplace';
 import { listMyListings } from '../../services/listingsService';
 import type { Listing, ListingStatus, User } from '../../types';
@@ -53,7 +53,7 @@ const MyListingsPage: React.FC<MyListingsPageProps> = ({ currentUser, authPendin
         action={(
           <div className="flex gap-2">
             <Link to="/deals" className={BTN_OUTLINE}>{t('nav_deals')}</Link>
-            {marketplaceOpen() && <Link to="/market/new" className={BTN_PRIMARY}>{t('market_add_listing')}</Link>}
+            {isMarketplaceOpen() && <Link to="/market/new" className={BTN_PRIMARY}>{t('market_add_listing')}</Link>}
           </div>
         )}
       />

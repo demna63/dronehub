@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { marketplaceOpen } from '../../config/marketplace-policy';
+import { isMarketplaceOpen } from '../../config/marketplace-policy';
 import NotFound from '../NotFound';
 import BuildSpecTable from './BuildSpecTable';
 import TuneViewer from './TuneViewer';
@@ -122,7 +122,7 @@ const BuildPage: React.FC<{ currentUser: User | null }> = ({ currentUser }) => {
       {(mine || isModerator) && (
         <div className="flex flex-wrap gap-2 border-t border-line pt-4">
           {mine && <Link to={`/builds/${build.id}/edit`} className={`${OUTLINE} inline-flex items-center`}>{t('build_edit')}</Link>}
-          {mine && marketplaceOpen() && (
+          {mine && isMarketplaceOpen() && (
             <Link to={`/market/new?build=${encodeURIComponent(build.id)}`} className={`${OUTLINE} inline-flex items-center`}>{t('build_sell')}</Link>
           )}
           {confirmDelete ? (

@@ -392,32 +392,10 @@ service cloud.firestore {
     }
 
     // ---- TRADE: marketplace gate ---------------------------------------------
-    // Listing creation is open only while config/marketplace says so. That
-    // document is written by scripts/set-marketplace.mjs, which refuses to
-    // enable it until functions/config/marketplace-policy.json is reviewed.
-    function marketplaceConfig() {
-      return get(/databases/$(database)/documents/config/marketplace).data;
-    }
-
-    function marketplaceOpen() {
-      return exists(/databases/$(database)/documents/config/marketplace)
-        && marketplaceConfig().get('listingsEnabled', false) == true;
-    }
-
-    // Mirrors src/contracts/listingCategories.ts (mirror test).
-    function listingCategoryIds() {
-      return ['complete-drone', 'radio', 'goggles', 'charger', 'tools', 'service', 'frame', 'motors', 'esc', 'fc', 'aio', 'vtx', 'camera', 'rx', 'antenna', 'props', 'battery', 'gps', 'other'];
-    }
-
-    function listingConditionIds() {
-      return ['new', 'like-new', 'used', 'for-parts'];
-    }
-
-    function listingCategoryAllowed(category) {
-      return category in listingCategoryIds()
-        && !(category in marketplaceConfig().get('prohibitedCategories', []));
-    }
-
+    // Every listing write goes through a Cloud Function (listings/* is
+    // write:false below), which enforces the policy from
+    // src/config/marketplace-policy.ts. config/marketplace is written only by
+    // the server-side sync script; anyone may read it.
     match /config/marketplace {
       allow read: if true;
       allow write: if false;

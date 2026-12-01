@@ -5,7 +5,7 @@ import { useToast } from '../../contexts/useToast';
 import { LISTING_CATEGORIES } from '../../contracts/listingCategories';
 import { MARKETPLACE } from '../../config/marketplace';
 import { REPUTATION } from '../../config/reputation';
-import { MARKETPLACE_POLICY, isProhibitedCategory, marketplaceOpen, restrictionFor } from '../../config/marketplace-policy';
+import { isMarketplaceOpen } from '../../config/marketplace-policy';
 import { getBuild } from '../../services/buildsService';
 import {
   listingAction, listingErrorKey, removeListingPhoto, saveListing, uploadListingPhoto, watchListing,
@@ -112,7 +112,7 @@ const ListingEditor: React.FC<ListingEditorProps> = ({ currentUser, authPending,
       </div>
     );
   }
-  if (!listingId && !marketplaceOpen()) {
+  if (!listingId && !isMarketplaceOpen()) {
     return <p className={`${CARD} p-6 text-sm text-ink-2`}>{t('listing_closed_notice')}</p>;
   }
   if (listingId && listing === undefined) return <RouteFallback />;
@@ -121,7 +121,6 @@ const ListingEditor: React.FC<ListingEditorProps> = ({ currentUser, authPending,
 
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => setDraft((d) => ({ ...d, [key]: value }));
   const fields = toFields(draft);
-  const restriction = draft.category ? restrictionFor(draft.category) : undefined;
   const photos = listing?.photos ?? [];
   const room = L.maxPhotos - photos.length - uploading;
 
@@ -187,7 +186,7 @@ const ListingEditor: React.FC<ListingEditorProps> = ({ currentUser, authPending,
           <span className={LABEL}>{t('listing_category')}</span>
           <select className={FIELD} required value={draft.category} onChange={(e) => set('category', e.target.value)}>
             <option value="" disabled>{t('listing_choose')}</option>
-            {LISTING_CATEGORIES.filter((c) => !isProhibitedCategory(c)).map((c) => <option key={c} value={c}>{t(categoryKey(c))}</option>)}
+            {LISTING_CATEGORIES.map((c) => <option key={c} value={c}>{t(categoryKey(c))}</option>)}
           </select>
         </label>
         <label>
@@ -197,7 +196,6 @@ const ListingEditor: React.FC<ListingEditorProps> = ({ currentUser, authPending,
             {MARKETPLACE.conditions.map((c) => <option key={c} value={c}>{t(conditionKey(c))}</option>)}
           </select>
         </label>
-        {restriction?.warning[language] && <p role="note" className="rounded-xl border border-white/10 p-3 text-xs text-ink-2 sm:col-span-2">{restriction.warning[language]}</p>}
         <label>
           <span className={LABEL}>{t('listing_brand')}</span>
           <input className={FIELD} maxLength={80} value={draft.brand} onChange={(e) => set('brand', e.target.value)} />
@@ -240,7 +238,6 @@ const ListingEditor: React.FC<ListingEditorProps> = ({ currentUser, authPending,
             <button type="button" className={BTN_OUTLINE} onClick={() => setDraft((d) => ({ ...d, buildId: null, buildTitle: '' }))}>{t('listing_unlink_build')}</button>
           </p>
         )}
-        {MARKETPLACE_POLICY.terms[language] && <p className="whitespace-pre-wrap text-xs text-ink-3 sm:col-span-2">{MARKETPLACE_POLICY.terms[language]}</p>}
         <div className="flex gap-2 sm:col-span-2">
           <button type="submit" className={BTN_PRIMARY} disabled={busy || !fields}>{busy ? t('state_loading') : listingId ? t('action_save') : t('listing_save_draft')}</button>
           <Link to={listingId ? `/market/listing/${listingId}` : '/market'} className={BTN_OUTLINE}>{t('action_cancel')}</Link>

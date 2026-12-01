@@ -8,7 +8,7 @@ import { useInfiniteScroll } from '../../hooks/useInfiniteScroll';
 import { LISTING_CATEGORIES } from '../../contracts/listingCategories';
 import { MARKETPLACE } from '../../config/marketplace';
 import { REPUTATION } from '../../config/reputation';
-import { isProhibitedCategory, marketplaceOpen } from '../../config/marketplace-policy';
+import { isMarketplaceOpen } from '../../config/marketplace-policy';
 import { effectiveSort, fetchListingsPage, type ListingFilters, type ListingSort } from '../../services/listingsService';
 import type { Listing, User } from '../../types';
 import { BTN_OUTLINE, BTN_PRIMARY, FIELD, LABEL, categoryKey, conditionKey, regionKey } from './tradeUi';
@@ -89,7 +89,7 @@ const ListingsPage: React.FC<ListingsPageProps> = ({ currentUser, onLoginRequest
   };
 
   const priceRange = filters.minPrice !== undefined || filters.maxPrice !== undefined;
-  const open = marketplaceOpen();
+  const open = isMarketplaceOpen();
 
   return (
     <div className="flex flex-col gap-5">
@@ -116,7 +116,7 @@ const ListingsPage: React.FC<ListingsPageProps> = ({ currentUser, onLoginRequest
           <span className={LABEL}>{t('listing_category')}</span>
           <select className={FIELD} value={filters.category ?? ''} onChange={(e) => setCategory(e.target.value)}>
             <option value="">{t('listing_all')}</option>
-            {LISTING_CATEGORIES.filter((c) => !isProhibitedCategory(c)).map((c) => <option key={c} value={c}>{t(categoryKey(c))}</option>)}
+            {LISTING_CATEGORIES.map((c) => <option key={c} value={c}>{t(categoryKey(c))}</option>)}
           </select>
         </label>
         <label>

@@ -22,6 +22,8 @@ const ALLOWED = new Set([
   'utils/translations.ts',
   'constants/stlCatalogData.ts',
   'constants/droneRegulations.ts',
+  // Owner-reviewed policy: its ka/en text IS the data (rendered per language).
+  'config/marketplace-policy.ts',
 ]);
 
 /**

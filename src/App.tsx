@@ -30,7 +30,7 @@ import type { FeedProps } from './components/Feed';
 import { useAppData } from './hooks/useAppData';
 import { APP_SCROLL_ID } from './utils/appScroll';
 import { useLanguage } from './contexts/useLanguage';
-import { marketplaceOpen } from './config/marketplace-policy';
+import { isMarketplaceOpen } from './config/marketplace-policy';
 
 const App: React.FC = () => {
   const { t } = useLanguage();
@@ -141,7 +141,7 @@ const App: React.FC = () => {
 
   const handleCreatePost = () => currentUser ? setIsCreateOpen(true) : handleLoginRequest();
   // Classifieds have their own editor; while the marketplace is closed the add button posts as usual.
-  const handleCreateMarketItem = () => (currentUser ? (marketplaceOpen() ? navigate('/market/new') : handleCreatePost()) : handleLoginRequest());
+  const handleCreateMarketItem = () => (currentUser ? (isMarketplaceOpen() ? navigate('/market/new') : handleCreatePost()) : handleLoginRequest());
 
   // --- Feed shared props ---
   /**

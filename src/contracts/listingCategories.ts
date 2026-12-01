@@ -2,8 +2,8 @@ import { PART_CATEGORIES } from './partsTaxonomy';
 
 /**
  * Marketplace categories: the LEARN parts taxonomy (one source, no copy) plus
- * whole items. The extra ids are mirrored in functions/config/marketplace.json
- * (`extraCategories`); a test fails if they drift.
+ * whole items. Cloud Functions get this module bundled
+ * (src/shared/functionsShared.ts), so there is no second list.
  */
 export const EXTRA_LISTING_CATEGORIES = ['complete-drone', 'radio', 'goggles', 'charger', 'tools', 'service'] as const;
 

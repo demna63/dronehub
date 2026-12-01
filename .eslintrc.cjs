@@ -25,6 +25,8 @@ module.exports = {
     '.eslintrc.cjs',
     '**/*.timestamp-*.mjs',
     '.claude/worktrees',
+    // Build artifact (scripts/build-functions-shared.mjs); its source is linted.
+    'functions/generated',
   ],
   parser: '@typescript-eslint/parser',
   parserOptions: {

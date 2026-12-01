@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { adminDb, clearEmulator, functionsModule } from './adminEnv';
+import { closePolicy, openPolicy, policy, restorePolicy } from './policyHelpers';
 
 interface Listings {
   saveListing: (db: unknown, i: { uid: string; listingId?: string | null; fields: Record<string, unknown> }) => Promise<{ listingId: string; status: string }>;
@@ -7,9 +8,6 @@ interface Listings {
   expireListings: (db: unknown, nowMs?: number) => Promise<{ expired: number }>;
 }
 const listings = functionsModule<Listings>('trade/listings.js');
-// The very object functions/trade/policy.js required: flipping it here is what
-// the owner's review would do to the file.
-const policy = functionsModule<{ reviewed: boolean; prohibitedCategories: string[] }>('config/marketplace-policy.json');
 
 const DAY = 86_400_000;
 const fields = (extra: Record<string, unknown> = {}) => ({
@@ -17,7 +15,7 @@ const fields = (extra: Record<string, unknown> = {}) => ({
   condition: 'like-new', price: 1200, negotiable: true, region: 'tbilisi', ...extra,
 });
 const reasonOf = async (p: Promise<unknown>) => { try { await p; return 'resolved'; } catch (e) { return (e as { details?: { reason?: string } }).details?.reason; } };
-const open = async () => { policy.reviewed = true; await adminDb.doc('config/marketplace').set({ listingsEnabled: true, prohibitedCategories: [] }); };
+const open = async () => { openPolicy(); await adminDb.doc('config/marketplace').set({ listingsEnabled: true }); };
 const draft = async (uid = 'seller', extra: Record<string, unknown> = {}) => {
   const { listingId } = await listings.saveListing(adminDb, { uid, fields: fields(extra) });
   await adminDb.doc(`listings/${listingId}`).update({ photos: ['https://x/1.webp'] }); // the photo pipeline's job
@@ -36,9 +34,8 @@ beforeEach(async () => {
   ]);
 });
 // Every test starts closed whatever the shipped file says; open() opens it.
-const SHIPPED_REVIEWED = policy.reviewed;
-beforeEach(() => { policy.reviewed = false; policy.prohibitedCategories = []; });
-afterEach(() => { policy.reviewed = SHIPPED_REVIEWED; policy.prohibitedCategories = []; });
+beforeEach(closePolicy);
+afterEach(restorePolicy);
 
 describe('policy gate', () => {
   it('while the policy is not reviewed, nobody creates a listing — even with the switch on', async () => {
@@ -46,17 +43,17 @@ describe('policy gate', () => {
     expect(await reasonOf(listings.saveListing(adminDb, { uid: 'seller', fields: fields() }))).toBe('marketplace-closed');
   });
 
-  it('a reviewed policy still needs config/marketplace switched on', async () => {
-    policy.reviewed = true;
+  it('an open policy still needs config/marketplace switched on', async () => {
+    openPolicy();
     expect(await reasonOf(listings.saveListing(adminDb, { uid: 'seller', fields: fields() }))).toBe('marketplace-closed');
     await open();
     expect((await listings.saveListing(adminDb, { uid: 'seller', fields: fields() })).status).toBe('draft');
   });
 
-  it('a prohibited category is refused', async () => {
+  it('reviewed alone is not enough: one unverified source keeps it closed', async () => {
     await open();
-    policy.prohibitedCategories = ['battery'];
-    expect(await reasonOf(listings.saveListing(adminDb, { uid: 'seller', fields: fields({ category: 'battery' }) }))).toBe('bad-category');
+    policy.restricted[0].references[0].verified = false;
+    expect(await reasonOf(listings.saveListing(adminDb, { uid: 'seller', fields: fields() }))).toBe('marketplace-closed');
   });
 });
 
