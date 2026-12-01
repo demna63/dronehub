@@ -1554,6 +1554,16 @@ export const translations = {
     'qa_vote_down': 'უარყოფითი ხმა',
     'qa_vote_up': 'დადებითი ხმა',
     'qa_your_answer': 'შენი პასუხი',
+    'listing_category_complete-drone': 'სრული დრონი',
+    'listing_category_radio': 'პულტი',
+    'listing_category_goggles': 'სათვალე',
+    'listing_category_charger': 'დამტენი',
+    'listing_category_tools': 'ხელსაწყოები',
+    'listing_category_service': 'მომსახურება',
+    'listing_condition_new': 'ახალი',
+    'listing_condition_like-new': 'თითქმის ახალი',
+    'listing_condition_used': 'ნახმარი',
+    'listing_condition_for-parts': 'ნაწილებად',
   },
   
   en: {
@@ -3089,5 +3099,15 @@ export const translations = {
     'qa_vote_down': 'Vote down',
     'qa_vote_up': 'Vote up',
     'qa_your_answer': 'Your answer',
+    'listing_category_complete-drone': 'Complete drone',
+    'listing_category_radio': 'Radio',
+    'listing_category_goggles': 'Goggles',
+    'listing_category_charger': 'Charger',
+    'listing_category_tools': 'Tools',
+    'listing_category_service': 'Service',
+    'listing_condition_new': 'New',
+    'listing_condition_like-new': 'Like new',
+    'listing_condition_used': 'Used',
+    'listing_condition_for-parts': 'For parts',
   }
 };

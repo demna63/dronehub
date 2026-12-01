@@ -1,0 +1,21 @@
+{
+  "$comment": "Marketplace mechanics (not policy). Read by functions/ and by the SPA via src/config/marketplace.ts.",
+  "limits": {
+    "activeListingsByTrust": { "0": 2, "1": 20, "2": 20, "3": 20 },
+    "newThreadsPerDayByTrust": { "0": 5, "1": 50, "2": 50, "3": 50 }
+  },
+  "listing": {
+    "minPhotos": 1,
+    "maxPhotos": 8,
+    "expiryDays": 30,
+    "bumpEveryDays": 7,
+    "maxPriceGel": 1000000,
+    "titleMax": 120,
+    "descriptionMax": 5000
+  },
+  "photo": { "maxEdgePx": 1600, "webpQuality": 82, "uploadMaxMb": 15 },
+  "messageMax": 2000,
+  "reportsToAutoHide": 3,
+  "conditions": ["new", "like-new", "used", "for-parts"],
+  "extraCategories": ["complete-drone", "radio", "goggles", "charger", "tools", "service"]
+}

@@ -387,6 +387,38 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // ---- TRADE: marketplace gate ---------------------------------------------
+    // Listing creation is open only while config/marketplace says so. That
+    // document is written by scripts/set-marketplace.mjs, which refuses to
+    // enable it until functions/config/marketplace-policy.json is reviewed.
+    function marketplaceConfig() {
+      return get(/databases/$(database)/documents/config/marketplace).data;
+    }
+
+    function marketplaceOpen() {
+      return exists(/databases/$(database)/documents/config/marketplace)
+        && marketplaceConfig().get('listingsEnabled', false) == true;
+    }
+
+    // Mirrors src/contracts/listingCategories.ts (mirror test).
+    function listingCategoryIds() {
+      return ['complete-drone', 'radio', 'goggles', 'charger', 'tools', 'service', 'frame', 'motors', 'esc', 'fc', 'aio', 'vtx', 'camera', 'rx', 'antenna', 'props', 'battery', 'gps', 'other'];
+    }
+
+    function listingConditionIds() {
+      return ['new', 'like-new', 'used', 'for-parts'];
+    }
+
+    function listingCategoryAllowed(category) {
+      return category in listingCategoryIds()
+        && !(category in marketplaceConfig().get('prohibitedCategories', []));
+    }
+
+    match /config/marketplace {
+      allow read: if true;
+      allow write: if false;
+    }
+
     // ---- LEARN: builds -----------------------------------------------------
     // Shape of `spec` is BuildSpec v1 (src/contracts/buildSpec.ts). The rules
     // check its frame; the client validator and the counting trigger check the

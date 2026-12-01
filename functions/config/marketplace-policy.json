@@ -1,0 +1,11 @@
+{
+  "$comment": "Marketplace policy. CONTENT (prohibited / restricted categories, warnings, ToS) is set and reviewed by the site owner, not by code. While reviewed !== true, listing creation is off everywhere: the SPA hides it, the callables refuse it, and scripts/set-marketplace.mjs will not switch config/marketplace on. Category ids are listing categories (src/contracts/listingCategories.ts).",
+  "reviewed": false,
+  "version": 0,
+  "prohibitedCategories": [],
+  "restrictedCategories": [],
+  "shippingWarnings": {
+    "lipo": { "ka": "", "en": "" }
+  },
+  "terms": { "ka": "", "en": "" }
+}
