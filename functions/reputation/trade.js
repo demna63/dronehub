@@ -9,10 +9,11 @@
 const { FieldValue, voteWeight, trustLevelOf, round, statsPatch, recordLedger, isExcluded } = require('./core');
 
 /** Deal statuses during which the two parties may see each other's contact. */
-const CONTACT_STATUSES = new Set(['active', 'completed']);
+const CONTACT_STATUSES = new Set(['accepted', 'completed']);
 
 /**
- * Both sides confirmed → mark the deal completed and +1 dealsConfirmed for each.
+ * A completed deal (both sides confirmed — the dealAction callable sets the
+ * status) → +1 dealsConfirmed for each side, once.
  * @returns {Promise<'counted'|'already-counted'|'not-ready'|'missing'>}
  */
 const completeDeal = (db, dealId) =>
@@ -22,17 +23,12 @@ const completeDeal = (db, dealId) =>
     if (!deal.exists) return 'missing';
     if (deal.get('counted') === true) return 'already-counted';
     const confirmed = deal.get('confirmedBy') || {};
-    if (deal.get('status') !== 'active' || confirmed.buyer !== true || confirmed.seller !== true) return 'not-ready';
+    if (deal.get('status') !== 'completed' || confirmed.buyer !== true || confirmed.seller !== true) return 'not-ready';
 
     const parties = [deal.get('buyerUid'), deal.get('sellerUid')];
     const users = await Promise.all(parties.map((uid) => tx.get(db.doc(`users/${uid}`))));
 
-    tx.update(dealRef, {
-      counted: true,
-      countedAt: FieldValue.serverTimestamp(),
-      status: 'completed',
-      completedAt: FieldValue.serverTimestamp(),
-    });
+    tx.update(dealRef, { counted: true, countedAt: FieldValue.serverTimestamp() });
     for (const user of users) {
       if (user.exists && !isExcluded(user.id)) {
         tx.set(user.ref, statsPatch('trade', { dealsConfirmed: FieldValue.increment(1) }), { merge: true });

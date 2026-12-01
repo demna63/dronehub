@@ -16,7 +16,7 @@ const profile = (uid: string, extra: Record<string, unknown> = {}) => ({
 const deal = (id: string, extra: Record<string, unknown> = {}) =>
   adminDb.doc(`deals/${id}`).set({
     listingId: id.split('_')[0], buyerUid: 'buyer', sellerUid: 'seller', participants: ['buyer', 'seller'],
-    status: 'active', confirmedBy: { buyer: true, seller: true }, ...extra,
+    status: 'completed', confirmedBy: { buyer: true, seller: true }, ...extra,
   });
 
 const grant = async (owner: string, viewer: string) =>
@@ -54,7 +54,7 @@ describe('deal completion', () => {
   });
 
   it.each([
-    ['only one side confirmed', { confirmedBy: { buyer: true, seller: false } }],
+    ['only one side confirmed', { status: 'accepted', confirmedBy: { buyer: true, seller: false } }],
     ['cancelled', { status: 'cancelled' }],
     ['still a request', { status: 'requested' }],
   ])('does not count a deal that is %s', async (_label, extra) => {
@@ -65,8 +65,8 @@ describe('deal completion', () => {
 });
 
 describe('contact grants', () => {
-  it('appear for both sides when a deal goes active, and go when it is cancelled', async () => {
-    await deal('l1_buyer', { confirmedBy: { buyer: false, seller: false } });
+  it('appear for both sides when a deal is accepted, and go when it is cancelled', async () => {
+    await deal('l1_buyer', { status: 'accepted', confirmedBy: { buyer: false, seller: false } });
     expect(await trade.syncContactGrants(adminDb, 'l1_buyer')).toBe('granted');
     expect(await grant('seller', 'buyer')).toEqual(['l1_buyer']);
     expect(await grant('buyer', 'seller')).toEqual(['l1_buyer']);
@@ -83,8 +83,8 @@ describe('contact grants', () => {
   });
 
   it('cancelling one deal keeps access another live deal still needs', async () => {
-    await deal('l1_buyer', { confirmedBy: { buyer: false, seller: false } });
-    await deal('l2_buyer', { confirmedBy: { buyer: false, seller: false } });
+    await deal('l1_buyer', { status: 'accepted', confirmedBy: { buyer: false, seller: false } });
+    await deal('l2_buyer', { status: 'accepted', confirmedBy: { buyer: false, seller: false } });
     await trade.syncContactGrants(adminDb, 'l1_buyer');
     await trade.syncContactGrants(adminDb, 'l2_buyer');
     await adminDb.doc('deals/l1_buyer').update({ status: 'cancelled' });
@@ -93,7 +93,7 @@ describe('contact grants', () => {
   });
 
   it('syncing twice changes nothing the second time', async () => {
-    await deal('l1_buyer', { confirmedBy: { buyer: false, seller: false } });
+    await deal('l1_buyer', { status: 'accepted', confirmedBy: { buyer: false, seller: false } });
     await trade.syncContactGrants(adminDb, 'l1_buyer');
     expect(await trade.syncContactGrants(adminDb, 'l1_buyer')).toBe('unchanged');
   });

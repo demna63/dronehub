@@ -44,7 +44,7 @@ const DealRequestPanel: React.FC<DealRequestPanelProps> = ({ item, currentUser, 
     if (!currentUser) { onLoginClick(); return; }
     setBusy(true);
     try {
-      await requestDeal(item.id, item.authorId, currentUser.id);
+      await requestDeal(item.id);
       setDeal(await getMyDeal(item.id, currentUser.id));
       showToast(t('deal_requested_toast'), 'success');
     } catch {
@@ -55,7 +55,7 @@ const DealRequestPanel: React.FC<DealRequestPanelProps> = ({ item, currentUser, 
   };
 
   const status = deal?.status;
-  const live = status === 'requested' || status === 'active' || status === 'completed';
+  const live = status === 'requested' || status === 'accepted' || status === 'completed';
 
   return (
     <div className="space-y-2">

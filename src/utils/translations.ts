@@ -1564,6 +1564,11 @@ export const translations = {
     'listing_condition_like-new': 'თითქმის ახალი',
     'listing_condition_used': 'ნახმარი',
     'listing_condition_for-parts': 'ნაწილებად',
+    'deal_err_reserved': 'ამ განცხადებაზე უკვე არის მიღებული deal.',
+    'deal_err_unavailable': 'განცხადება აღარ არის აქტიური.',
+    'deal_err_own': 'საკუთარ განცხადებაზე deal-ს ვერ მოითხოვ.',
+    'deal_err_restricted': 'ანგარიში შეზღუდულია.',
+    'deal_err_already_confirmed': 'შენი მხარე უკვე დადასტურებულია.',
   },
   
   en: {
@@ -3109,5 +3114,10 @@ export const translations = {
     'listing_condition_like-new': 'Like new',
     'listing_condition_used': 'Used',
     'listing_condition_for-parts': 'For parts',
+    'deal_err_reserved': 'Another deal on this listing has already been accepted.',
+    'deal_err_unavailable': 'The listing is no longer active.',
+    'deal_err_own': 'You can\'t request a deal on your own listing.',
+    'deal_err_restricted': 'Your account is restricted.',
+    'deal_err_already_confirmed': 'You have already confirmed your side.',
   }
 };

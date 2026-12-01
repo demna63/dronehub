@@ -236,7 +236,7 @@ service cloud.firestore {
       }
 
       // Phone / Telegram. Never public: the owner, and anyone the server has
-      // granted access because the two share an active or completed deal.
+      // granted access because the two share an accepted or completed deal.
       match /private/{docId} {
         allow get: if isOwner(userId)
           || (docId == 'contact'
@@ -693,64 +693,12 @@ service cloud.firestore {
     // A buyer opens a deal on a listing; the seller accepts it (contact is
     // exchanged from then on); each side confirms completion. `counted` and
     // the final `completed` status are written only by onDealWritten.
-    function dealFieldsUnchanged() {
-      let d = request.resource.data;
-      return d.listingId == resource.data.listingId
-        && d.buyerUid == resource.data.buyerUid
-        && d.sellerUid == resource.data.sellerUid
-        && d.participants == resource.data.participants;
-    }
-
+    // Every status change goes through the dealAction callable, which applies
+    // functions/trade/dealMachine.js together with the listing in one
+    // transaction. Clients read their own deals and write nothing.
     match /deals/{dealId} {
-      allow get: if isAuthenticated() && request.auth.uid in resource.data.participants;
-      allow list: if isAuthenticated() && request.auth.uid in resource.data.participants;
-      allow create: if isAuthenticated()
-        && request.resource.data.keys().hasOnly(
-             ['listingId', 'buyerUid', 'sellerUid', 'participants', 'status', 'confirmedBy', 'createdAt', 'updatedAt'])
-        && request.resource.data.buyerUid == request.auth.uid
-        // One deal per buyer per listing: the id is fixed, so a second open
-        // deal is a write to an existing document, which create refuses.
-        && dealId == request.resource.data.listingId + '_' + request.auth.uid
-        && request.resource.data.sellerUid != request.auth.uid
-        && request.resource.data.participants == [request.auth.uid, request.resource.data.sellerUid]
-        && get(/databases/$(database)/documents/posts/$(request.resource.data.listingId)).data.authorId
-             == request.resource.data.sellerUid
-        && get(/databases/$(database)/documents/posts/$(request.resource.data.listingId)).data.category
-             == 'marketplace'
-        && request.resource.data.status == 'requested'
-        && request.resource.data.confirmedBy == {'buyer': false, 'seller': false};
-      allow update: if isAuthenticated()
-        && request.auth.uid in resource.data.participants
-        && dealFieldsUnchanged()
-        && (
-          // seller accepts or declines a request
-          (request.auth.uid == resource.data.sellerUid
-            && resource.data.status == 'requested'
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])
-            && request.resource.data.status in ['active', 'cancelled'])
-          // either side withdraws before completion — not once both have
-          // confirmed (the server is about to count it)
-          || (resource.data.status in ['requested', 'active']
-            && !(resource.data.confirmedBy.buyer == true && resource.data.confirmedBy.seller == true)
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])
-            && request.resource.data.status == 'cancelled')
-          // the buyer asks again after a cancellation; confirmations start over
-          || (request.auth.uid == resource.data.buyerUid
-            && resource.data.status == 'cancelled'
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'confirmedBy', 'updatedAt'])
-            && request.resource.data.status == 'requested'
-            && request.resource.data.confirmedBy == {'buyer': false, 'seller': false})
-          // each side confirms its own half, once, on an active deal
-          || (resource.data.status == 'active'
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['confirmedBy', 'updatedAt'])
-            && request.resource.data.confirmedBy.keys().hasOnly(['buyer', 'seller'])
-            && (request.auth.uid == resource.data.buyerUid
-                  ? (request.resource.data.confirmedBy.buyer == true
-                     && request.resource.data.confirmedBy.seller == resource.data.confirmedBy.seller)
-                  : (request.resource.data.confirmedBy.seller == true
-                     && request.resource.data.confirmedBy.buyer == resource.data.confirmedBy.buyer)))
-        );
-      allow delete: if false;
+      allow get, list: if isAuthenticated() && request.auth.uid in resource.data.participants;
+      allow write: if false;
     }
 
     // One review per side per deal: the id IS `${dealId}_${authorUid}`, so a
@@ -775,7 +723,8 @@ service cloud.firestore {
     // Both sides confirmed, the reviewer is one of them, the subject the other.
     function reviewDealOk(dealId, subjectUid) {
       let deal = get(/databases/$(database)/documents/deals/$(dealId)).data;
-      return deal.confirmedBy.buyer == true
+      return deal.status == 'completed'
+        && deal.confirmedBy.buyer == true
         && deal.confirmedBy.seller == true
         && request.auth.uid in deal.participants
         && subjectUid in deal.participants;

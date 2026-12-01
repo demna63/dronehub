@@ -15,6 +15,7 @@ const phone = require('./reputation/phone');
 const rsvp = require('./fly/rsvp');
 const spotGeo = require('./fly/spotGeo');
 const qa = require('./reputation/qa');
+const deals = require('./trade/deals');
 const { getAuth } = require('firebase-admin/auth');
 const { onSchedule } = require('firebase-functions/v2/scheduler');
 const { TELEMETRY, clampRating, applyRating } = require('./rating');
@@ -269,6 +270,17 @@ const adjustCommentCount = async (postId, delta) => {
 // scripts/migrate-learn.mjs and no longer counted.
 exports.onLearnBuildWritten = onDocumentWritten({ document: 'builds/{buildId}', region: FIRESTORE_REGION }, (event) =>
   learn.syncBuild(db, event.params.buildId));
+
+// =============================================================================
+// TRADE — deals (functions/trade/dealMachine.js + deals.js)
+// =============================================================================
+exports.dealAction = onCall({ region: 'us-central1', cors: true }, (request) => {
+  const uid = request.auth && request.auth.uid;
+  if (!uid) throw new HttpsError('unauthenticated', 'Sign in.');
+  const { action, listingId, dealId } = request.data || {};
+  if (typeof action !== 'string') throw new HttpsError('invalid-argument', 'action is required.');
+  return deals.dealAction(db, { uid, action, listingId, dealId });
+});
 
 // =============================================================================
 // LEARN — Q&A (functions/reputation/qa.js)

@@ -6,15 +6,18 @@ import { db } from '../../lib/firebase';
 import { useLanguage } from '../../contexts/useLanguage';
 import { useToast } from '../../contexts/useToast';
 import {
-  confirmMyHalf,
+  acceptDeal,
+  cancelDeal,
+  confirmDeal,
   counterpartOf,
+  dealErrorKey,
+  declineDeal,
   getContact,
   hasReviewed,
   listMyDeals,
   requestDeal,
   roleIn,
   saveMyContact,
-  setDealStatus,
   submitReview,
 } from '../../services/dealsService';
 import { toDate } from '../../utils/dates';
@@ -101,12 +104,12 @@ const DealCard: React.FC<DealCardProps> = ({ deal, me, onChanged }) => {
   const role = roleIn(deal, me);
   const other = counterpartOf(deal, me);
   const bothConfirmed = deal.confirmedBy.buyer && deal.confirmedBy.seller;
-  const contactVisible = deal.status === 'active' || deal.status === 'completed';
+  const contactVisible = deal.status === 'accepted' || deal.status === 'completed';
 
   useEffect(() => {
     let cancelled = false;
     Promise.all([
-      getDoc(doc(db, 'posts', deal.listingId)).catch(() => null),
+      getDoc(doc(db, 'listings', deal.listingId)).catch(() => null),
       getDoc(doc(db, 'users', other)).catch(() => null),
     ]).then(([post, user]) => {
       if (cancelled) return;
@@ -119,7 +122,7 @@ const DealCard: React.FC<DealCardProps> = ({ deal, me, onChanged }) => {
   useEffect(() => {
     if (!contactVisible) { setContact(undefined); return; }
     let cancelled = false;
-    // The grant is written by a trigger a moment after the deal goes active.
+    // The grant is written by a trigger a moment after the deal is accepted.
     getContact(other).then((c) => { if (!cancelled) setContact(c); });
     return () => { cancelled = true; };
   }, [contactVisible, other, deal.status]);
@@ -131,14 +134,14 @@ const DealCard: React.FC<DealCardProps> = ({ deal, me, onChanged }) => {
     return () => { cancelled = true; };
   }, [bothConfirmed, deal.id, me]);
 
-  const run = async (action: () => Promise<void>, okKey: string) => {
+  const run = async (action: () => Promise<unknown>, okKey: string) => {
     setBusy(true);
     try {
       await action();
       showToast(t(okKey), 'success');
       onChanged();
-    } catch {
-      showToast(t('deal_action_failed'), 'error');
+    } catch (error) {
+      showToast(t(dealErrorKey(error)), 'error');
     } finally {
       setBusy(false);
       setConfirmingCancel(false);
@@ -191,11 +194,11 @@ const DealCard: React.FC<DealCardProps> = ({ deal, me, onChanged }) => {
         {deal.status === 'requested' && role === 'seller' && (
           <>
             <button type="button" disabled={busy} className={PRIMARY}
-              onClick={() => { void run(() => setDealStatus(deal.id, 'active'), 'deal_accepted_toast'); }}>
+              onClick={() => { void run(() => acceptDeal(deal.id), 'deal_accepted_toast'); }}>
               {t('deal_accept')}
             </button>
             <button type="button" disabled={busy} className={OUTLINE}
-              onClick={() => { void run(() => setDealStatus(deal.id, 'cancelled'), 'deal_declined_toast'); }}>
+              onClick={() => { void run(() => declineDeal(deal.id), 'deal_declined_toast'); }}>
               {t('deal_decline')}
             </button>
           </>
@@ -204,23 +207,23 @@ const DealCard: React.FC<DealCardProps> = ({ deal, me, onChanged }) => {
           <p className="text-sm text-ink-3">{t('deal_waiting_seller')}</p>
         )}
 
-        {deal.status === 'active' && !deal.confirmedBy[role] && (
+        {deal.status === 'accepted' && !deal.confirmedBy[role] && (
           <button type="button" disabled={busy} className={PRIMARY}
-            onClick={() => { void run(() => confirmMyHalf(deal, me), 'deal_confirmed_toast'); }}>
+            onClick={() => { void run(() => confirmDeal(deal.id), 'deal_confirmed_toast'); }}>
             {t('deal_confirm_done')}
           </button>
         )}
-        {deal.status === 'active' && deal.confirmedBy[role] && !bothConfirmed && (
+        {deal.status === 'accepted' && deal.confirmedBy[role] && !bothConfirmed && (
           <p className="flex items-center gap-1 text-sm text-ink-2">
             <CheckCircle2 size={14} aria-hidden="true" /> {t('deal_waiting_other_confirm')}
           </p>
         )}
 
-        {(deal.status === 'requested' || deal.status === 'active') && !bothConfirmed && (
+        {(deal.status === 'requested' || deal.status === 'accepted') && !bothConfirmed && (
           confirmingCancel ? (
             <span className="flex gap-2">
               <button type="button" disabled={busy} className={`${BUTTON} bg-red-600 text-white hover:bg-red-500`}
-                onClick={() => { void run(() => setDealStatus(deal.id, 'cancelled'), 'deal_cancelled_toast'); }}>
+                onClick={() => { void run(() => cancelDeal(deal.id), 'deal_cancelled_toast'); }}>
                 {t('deal_cancel_confirm')}
               </button>
               <button type="button" className={OUTLINE} onClick={() => setConfirmingCancel(false)}>{t('action_cancel')}</button>
@@ -232,13 +235,13 @@ const DealCard: React.FC<DealCardProps> = ({ deal, me, onChanged }) => {
 
         {deal.status === 'cancelled' && role === 'buyer' && (
           <button type="button" disabled={busy} className={OUTLINE}
-            onClick={() => { void run(() => requestDeal(deal.listingId, deal.sellerUid, me), 'deal_requested_toast'); }}>
+            onClick={() => { void run(() => requestDeal(deal.listingId), 'deal_requested_toast'); }}>
             {t('deal_request_again')}
           </button>
         )}
       </div>
 
-      {bothConfirmed && reviewed === false && (
+      {deal.status === 'completed' && reviewed === false && (
         <form onSubmit={(e) => { void sendReview(e); }} className="mt-4 border-t border-white/5 pt-4">
           <fieldset>
             <legend className="text-sm font-bold text-ink">{t('deal_review_title', { name: otherName || t('event_pilot_fallback') })}</legend>

@@ -51,7 +51,7 @@ describe('every counting transaction leaves a dated ledger entry', () => {
 
     await adminDb.doc('deals/l1_bob').set({
       listingId: 'l1', buyerUid: 'bob', sellerUid: 'alice', participants: ['bob', 'alice'],
-      status: 'active', confirmedBy: { buyer: true, seller: true },
+      status: 'completed', confirmedBy: { buyer: true, seller: true },
     });
     await trade.completeDeal(adminDb, 'l1_bob');
     await adminDb.doc('reviews/l1_bob_bob').set({ dealId: 'l1_bob', authorUid: 'bob', subjectUid: 'alice', rating: 4, body: '' });

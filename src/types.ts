@@ -575,7 +575,7 @@ export interface EventRsvp {
 // =====================
 // 13. ვაჭრობა (TRADE — deals, reviews)
 // =====================
-export type DealStatus = 'requested' | 'active' | 'completed' | 'cancelled';
+export type DealStatus = 'requested' | 'accepted' | 'completed' | 'cancelled';
 
 export interface Deal {
   /** `${listingId}_${buyerUid}` — one deal per buyer per listing. */

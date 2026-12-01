@@ -136,94 +136,26 @@ describe('restricted accounts', () => {
 });
 
 // =============================================================================
-describe('deals', () => {
-  beforeEach(async () => {
-    await seed(env, {
-      'users/seller': profile('seller'),
-      'users/buyer': profile('buyer'),
-      'posts/l1': listing('seller'),
-      'posts/p1': { ...listing('seller'), category: 'fpv' },
-    });
-  });
-
-  const request = (buyer = 'buyer', extra: Record<string, unknown> = {}) => ({
-    listingId: 'l1', buyerUid: buyer, sellerUid: 'seller', participants: [buyer, 'seller'],
+describe('deals are server-only', () => {
+  const request = (extra: Record<string, unknown> = {}) => ({
+    listingId: 'l1', buyerUid: 'buyer', sellerUid: 'seller', participants: ['buyer', 'seller'],
     status: 'requested', confirmedBy: { buyer: false, seller: false }, ...extra,
   });
 
-  it('a buyer opens a deal on a listing', async () => {
-    await assertSucceeds(as('buyer').doc('deals/l1_buyer').set(request()));
-  });
-
-  it('the deal id is fixed to listing + buyer — no second deal under another id', async () => {
-    await assertFails(as('buyer').doc('deals/anything').set(request()));
-  });
-
-  it.each([
-    ['on their own listing', 'seller', {}],
-    ['already confirmed', 'buyer', { confirmedBy: { buyer: true, seller: true } }],
-    ['already counted', 'buyer', { counted: true }],
-    ['as completed', 'buyer', { status: 'completed' }],
-    ['on a non-marketplace post', 'buyer', { listingId: 'p1' }],
-  ])('refuses a deal %s', async (_label, buyer, extra) => {
-    const listingId = (extra as { listingId?: string }).listingId ?? 'l1';
-    await assertFails(as(buyer).doc(`deals/${listingId}_${buyer}`).set(request(buyer, extra)));
+  it('no client creates, accepts, confirms or completes a deal', async () => {
+    await assertFails(as('buyer').doc('deals/l1_buyer').set(request()));
+    await seed(env, { 'deals/d1': request() });
+    await assertFails(as('seller').doc('deals/d1').update({ status: 'accepted' }));
+    await assertFails(as('buyer').doc('deals/d1').update({ confirmedBy: { buyer: true, seller: false } }));
+    await assertFails(as('buyer').doc('deals/d1').update({ status: 'completed' }));
+    await assertFails(as('buyer').doc('deals/d1').delete());
   });
 
   it('only the two parties read it', async () => {
     await seed(env, { 'deals/d1': request() });
     await assertSucceeds(as('seller').doc('deals/d1').get());
+    await assertSucceeds(as('buyer').collection('deals').where('participants', 'array-contains', 'buyer').get());
     await assertFails(as('stranger').doc('deals/d1').get());
-  });
-
-  describe('confirmation', () => {
-    beforeEach(async () => { await seed(env, { 'deals/d1': { ...request(), status: 'active' } }); });
-
-    it('each side confirms its own half', async () => {
-      await assertSucceeds(as('buyer').doc('deals/d1').update({ confirmedBy: { buyer: true, seller: false } }));
-      await assertSucceeds(as('seller').doc('deals/d1').update({ confirmedBy: { buyer: true, seller: true } }));
-    });
-
-    it("neither side confirms the other's half", async () => {
-      await assertFails(as('buyer').doc('deals/d1').update({ confirmedBy: { buyer: true, seller: true } }));
-      await assertFails(as('seller').doc('deals/d1').update({ confirmedBy: { buyer: true, seller: false } }));
-    });
-
-    it.each([['counted', { counted: true }], ['status: completed', { status: 'completed' }]])(
-      'nobody writes %s from the client',
-      async (_label, patch) => {
-        await assertFails(as('buyer').doc('deals/d1').update(patch));
-        await assertFails(as('seller').doc('deals/d1').update(patch));
-      },
-    );
-
-    it('the parties cannot be swapped under cover of an update', async () => {
-      await assertFails(as('buyer').doc('deals/d1').update({ status: 'cancelled', sellerUid: 'buyer' }));
-    });
-
-    it('nobody cancels once both sides have confirmed', async () => {
-      await seed(env, { 'deals/d1': { ...request(), status: 'active', confirmedBy: { buyer: true, seller: true } } });
-      await assertFails(as('buyer').doc('deals/d1').update({ status: 'cancelled' }));
-      await assertFails(as('seller').doc('deals/d1').update({ status: 'cancelled' }));
-    });
-  });
-
-  describe('after a cancellation', () => {
-    beforeEach(async () => {
-      await seed(env, { 'deals/d1': { ...request(), status: 'cancelled', confirmedBy: { buyer: true, seller: false } } });
-    });
-
-    it('the buyer asks again, with confirmations reset', async () => {
-      await assertSucceeds(as('buyer').doc('deals/d1').update({ status: 'requested', confirmedBy: { buyer: false, seller: false } }));
-    });
-
-    it('stale confirmations cannot be carried into the new request', async () => {
-      await assertFails(as('buyer').doc('deals/d1').update({ status: 'requested' }));
-    });
-
-    it('the seller cannot reopen it', async () => {
-      await assertFails(as('seller').doc('deals/d1').update({ status: 'requested', confirmedBy: { buyer: false, seller: false } }));
-    });
   });
 });
 
@@ -231,7 +163,7 @@ describe('deals', () => {
 describe('reviews', () => {
   const deal = (confirmedBy: Record<string, boolean>) => ({
     listingId: 'l1', buyerUid: 'buyer', sellerUid: 'seller', participants: ['buyer', 'seller'],
-    status: 'active', confirmedBy,
+    status: confirmedBy.buyer && confirmedBy.seller ? 'completed' : 'accepted', confirmedBy,
   });
   const review = (author: string, subject: string, extra: Record<string, unknown> = {}) => ({
     dealId: 'd1', authorUid: author, subjectUid: subject, rating: 5, body: 'smooth', ...extra,
