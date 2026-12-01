@@ -3,7 +3,10 @@ import { Link } from 'react-router-dom';
 import { useLanguage } from '../../contexts/useLanguage';
 import { useToast } from '../../contexts/useToast';
 import { useIsModerator } from '../../hooks/useIsModerator';
-import { closeReport, listOpenReports, moderateUser, type ModerationAction, type Report } from '../../services/moderationService';
+import {
+  closeReport, listOpenReports, moderateListing, moderateUser,
+  type ListingModeration, type ModerationAction, type Report,
+} from '../../services/moderationService';
 import { listPendingSpots, moderateSpot } from '../../services/spotsService';
 import type { FlySpot, User } from '../../types';
 import NotFound from '../NotFound';
@@ -19,8 +22,8 @@ const OUTLINE = `${BUTTON} border border-white/[0.08] text-ink-2 hover:bg-white/
 const targetPath = (r: Report): string | null => {
   switch (r.targetType) {
     case 'user': return `/u/${r.targetId}`;
-    case 'post':
-    case 'listing': return `/post/${r.targetId}`;
+    case 'post': return `/post/${r.targetId}`;
+    case 'listing': return `/market/listing/${r.targetId}`;
     case 'event': return `/events/${r.targetId}`;
     default: return null;
   }
@@ -67,6 +70,16 @@ const ModerationPage: React.FC<ModerationPageProps> = ({ currentUser, authPendin
     setBusy(true);
     try { await closeReport(report.id, currentUser.id, status); await load(); }
     catch { showToast(t('moderation_failed'), 'error'); }
+    finally { setBusy(false); }
+  };
+
+  const decideListing = async (listingId: string, action: ListingModeration) => {
+    setBusy(true);
+    try {
+      await moderateListing(listingId, action);
+      showToast(t(action === 'restore' ? 'moderation_listing_restored' : 'moderation_listing_removed'), 'success');
+      await load();
+    } catch { showToast(t('moderation_failed'), 'error'); }
     finally { setBusy(false); }
   };
 
@@ -158,6 +171,12 @@ const ModerationPage: React.FC<ModerationPageProps> = ({ currentUser, authPendin
                 <div className="mt-2 flex gap-2">
                   {r.targetType === 'user' && (
                     <button type="button" className={OUTLINE} onClick={() => setTargetUid(r.targetId)}>{t('moderation_select_user')}</button>
+                  )}
+                  {r.targetType === 'listing' && (
+                    <>
+                      <button type="button" className={OUTLINE} disabled={busy} onClick={() => { void decideListing(r.targetId, 'restore'); }}>{t('moderation_listing_restore')}</button>
+                      <button type="button" className={OUTLINE} disabled={busy} onClick={() => { void decideListing(r.targetId, 'remove'); }}>{t('moderation_listing_remove')}</button>
+                    </>
                   )}
                   <button type="button" className={OUTLINE} disabled={busy} onClick={() => { void close(r, 'resolved'); }}>{t('moderation_resolve')}</button>
                   <button type="button" className={OUTLINE} disabled={busy} onClick={() => { void close(r, 'dismissed'); }}>{t('moderation_dismiss')}</button>

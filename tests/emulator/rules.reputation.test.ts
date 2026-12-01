@@ -217,10 +217,24 @@ describe('reports', () => {
   });
 
   it('a user files a report; only a moderator reads or resolves it', async () => {
-    await assertSucceeds(as('alice').doc('reports/r1').set(report('alice')));
-    await assertFails(as('alice').doc('reports/r1').get());
-    await assertSucceeds(moderator('mod').doc('reports/r1').get());
-    await assertSucceeds(moderator('mod').doc('reports/r1').update({ status: 'resolved', resolvedBy: 'mod' }));
+    await assertSucceeds(as('alice').doc('reports/listing_l1_alice').set(report('alice')));
+    await assertFails(as('alice').doc('reports/listing_l1_alice').get());
+    await assertSucceeds(moderator('mod').doc('reports/listing_l1_alice').get());
+    await assertSucceeds(moderator('mod').doc('reports/listing_l1_alice').update({ status: 'resolved', resolvedBy: 'mod' }));
+  });
+
+  it('one report per member per target: the id is fixed, a second one is refused', async () => {
+    await assertFails(as('alice').doc('reports/r1').set(report('alice')));
+    await assertFails(as('alice').doc('reports/listing_l1_bob').set(report('alice')));
+    await assertSucceeds(as('alice').doc('reports/listing_l1_alice').set(report('alice')));
+    await assertFails(as('alice').doc('reports/listing_l1_alice').set(report('alice')));
+  });
+
+  it('a thread can be reported only by its participants', async () => {
+    await seed(env, { 'threads/t1': { participants: ['alice', 'seller'], unread: {} } });
+    const r = (uid: string) => ({ ...report(uid), targetType: 'thread', targetId: 't1' });
+    await assertSucceeds(as('alice').doc('reports/thread_t1_alice').set(r('alice')));
+    await assertFails(as('carol').doc('reports/thread_t1_carol').set(r('carol')));
   });
 
   it('the restriction reason and the moderation log are moderator-only', async () => {

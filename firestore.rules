@@ -795,18 +795,24 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // One report per member per target: the id IS type_target_reporter, so a
+    // second report of the same thing is a write to an existing document,
+    // which create refuses. A thread can only be reported by its participants.
     match /reports/{reportId} {
       allow create: if isAuthenticated()
         && request.resource.data.keys().hasOnly(
              ['reporterUid', 'targetType', 'targetId', 'reason', 'details', 'status', 'createdAt'])
         && request.resource.data.reporterUid == request.auth.uid
-        && request.resource.data.targetType in ['user', 'post', 'listing', 'review', 'event']
+        && request.resource.data.targetType in ['user', 'post', 'listing', 'review', 'event', 'thread']
         && request.resource.data.targetId is string
         && request.resource.data.targetId.size() > 0
         && request.resource.data.targetId.size() <= 200
+        && reportId == request.resource.data.targetType + '_' + request.resource.data.targetId + '_' + request.auth.uid
         && request.resource.data.reason in ['spam', 'scam', 'abuse', 'fake', 'other']
         && withinSize('details', 1000)
-        && request.resource.data.status == 'open';
+        && request.resource.data.status == 'open'
+        && (request.resource.data.targetType != 'thread'
+          || request.auth.uid in threadOf(request.resource.data.targetId).participants);
       allow read: if isModerator();
       allow update: if isModerator()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'resolvedBy', 'resolvedAt']);

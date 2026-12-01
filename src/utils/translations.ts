@@ -1569,6 +1569,11 @@ export const translations = {
     'deal_err_own': 'საკუთარ განცხადებაზე deal-ს ვერ მოითხოვ.',
     'deal_err_restricted': 'ანგარიში შეზღუდულია.',
     'deal_err_already_confirmed': 'შენი მხარე უკვე დადასტურებულია.',
+    'report_target_thread': 'მიმოწერა',
+    'moderation_listing_restore': 'განცხადების აღდგენა',
+    'moderation_listing_remove': 'განცხადების წაშლა',
+    'moderation_listing_restored': 'განცხადება აღდგა',
+    'moderation_listing_removed': 'განცხადება წაიშალა',
   },
   
   en: {
@@ -3119,5 +3124,10 @@ export const translations = {
     'deal_err_own': 'You can\'t request a deal on your own listing.',
     'deal_err_restricted': 'Your account is restricted.',
     'deal_err_already_confirmed': 'You have already confirmed your side.',
+    'report_target_thread': 'Conversation',
+    'moderation_listing_restore': 'Restore listing',
+    'moderation_listing_remove': 'Remove listing',
+    'moderation_listing_restored': 'Listing restored',
+    'moderation_listing_removed': 'Listing removed',
   }
 };

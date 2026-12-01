@@ -1,5 +1,5 @@
 import {
-  addDoc,
+  setDoc,
   collection,
   doc,
   getDocs,
@@ -10,7 +10,7 @@ import {
 } from 'firebase/firestore';
 import { auth, db } from '../lib/firebase';
 
-export type ReportTargetType = 'user' | 'post' | 'listing' | 'review' | 'event';
+export type ReportTargetType = 'user' | 'post' | 'listing' | 'review' | 'event' | 'thread';
 export type ReportReason = 'spam' | 'scam' | 'abuse' | 'fake' | 'other';
 export const REPORT_REASONS: readonly ReportReason[] = ['spam', 'scam', 'abuse', 'fake', 'other'];
 
@@ -45,7 +45,8 @@ export const fileReport = (
   reason: ReportReason,
   details: string,
 ): Promise<unknown> =>
-  addDoc(collection(db, 'reports'), {
+  // One report per member per target (the id is checked by firestore.rules).
+  setDoc(doc(db, 'reports', `${targetType}_${targetId}_${reporterUid}`), {
     reporterUid,
     targetType,
     targetId,
@@ -73,4 +74,16 @@ export const moderateUser = async (
   const { getCallable } = await import('../lib/firebase/functions');
   const call = await getCallable<{ targetUid: string; action: ModerationAction; reason: string }, { restricted: boolean; trustLevel: number }>('moderateUser');
   return (await call({ targetUid, action, reason })).data;
+};
+
+export type ListingModeration = 'restore' | 'remove';
+
+/** Moderator decision on a listing (usually one hidden by reports); closes its open reports. */
+export const moderateListing = async (
+  listingId: string,
+  action: ListingModeration,
+): Promise<{ status: string; reportsClosed: number }> => {
+  const { getCallable } = await import('../lib/firebase/functions');
+  const call = await getCallable<{ listingId: string; action: ListingModeration }, { status: string; reportsClosed: number }>('moderateListing');
+  return (await call({ listingId, action })).data;
 };
