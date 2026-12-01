@@ -45,3 +45,6 @@ firebase-service-account.json
 # stray local backups
 .env.*.bak
 .claude/settings.local.json
+
+# Generated on every build by generate-sitemap.mjs (prebuild); not source.
+public/sitemap.xml
