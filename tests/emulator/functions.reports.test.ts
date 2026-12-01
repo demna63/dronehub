@@ -24,7 +24,7 @@ describe('auto-hide', () => {
     expect(await file('a')).toBe('below-threshold');
     expect(await file('b')).toBe('below-threshold');
     expect(await file('c')).toBe('hidden');
-    expect(await L()).toMatchObject({ status: 'removed', removedReason: 'pending-review', previousStatus: 'active', reportCount: 3 });
+    expect(await L()).toMatchObject({ status: 'pending-review', moderation: { reason: 'reports', previousStatus: 'active', reportCount: 3 } });
     expect(await reports.onReportCreated(adminDb, 'listing_l1_c')).toBe('already-hidden');
   });
 
@@ -38,17 +38,17 @@ describe('moderateListing', () => {
   beforeEach(async () => { for (const u of ['a', 'b', 'c']) await file(u); });
 
   it('only moderators', async () => {
-    expect(await reasonOf(reports.moderateListing(adminDb, { callerUid: 'x', callerIsModerator: false, listingId: 'l1', action: 'restore' }))).toBe('not-moderator');
+    expect(await reasonOf(reports.moderateListing(adminDb, { callerUid: 'x', callerIsModerator: false, listingId: 'l1', action: 'approve' }))).toBe('not-moderator');
   });
 
   it('restore puts back the previous status and dismisses the reports', async () => {
-    expect(await reports.moderateListing(adminDb, { callerUid: 'mod', callerIsModerator: true, listingId: 'l1', action: 'restore' }))
+    expect(await reports.moderateListing(adminDb, { callerUid: 'mod', callerIsModerator: true, listingId: 'l1', action: 'approve' }))
       .toEqual({ status: 'active', reportsClosed: 3 });
-    expect((await L()).removedReason).toBeUndefined();
+    expect((await L()).moderation.decision).toMatchObject({ action: 'approve', by: 'mod' });
   });
 
   it('a listing whose time ran out while hidden comes back expired', async () => {
-    const r = await reports.moderateListing(adminDb, { callerUid: 'mod', callerIsModerator: true, listingId: 'l1', action: 'restore', nowMs: Date.now() + 2 * 86_400_000 });
+    const r = await reports.moderateListing(adminDb, { callerUid: 'mod', callerIsModerator: true, listingId: 'l1', action: 'approve', nowMs: Date.now() + 2 * 86_400_000 });
     expect(r.status).toBe('expired');
   });
 

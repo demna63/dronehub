@@ -3,20 +3,29 @@
  * client writes), so the policy gate, the per-trust active-listing limit and
  * the status lifecycle are enforced in one transaction each.
  *
- * Lifecycle:  draft --publish--> active --(deal accepted)--> reserved --(completed)--> sold
+ * Lifecycle:  draft --publish--> active | pending-review --(moderator approves)--> active
+ *             active --(deal accepted)--> reserved --(completed)--> sold
  *             active --bump (every 7 days)--> active        active --withdraw--> draft
- *             active --(expiresAt, scheduler)--> expired --relist--> active
+ *             active --(expiresAt, scheduler)--> expired --relist--> active | pending-review
  *             active --markSold--> sold                    * --remove (seller)--> removed
- *             (≥3 reports → removed / pending-review, moderators restore)
+ *             active --edit with a policy hit--> pending-review
+ *             (≥3 reports → pending-review, reason 'reports'; moderators approve/remove)
+ *
+ * Policy (src/config/marketplace-policy.ts, bundled): every save carries the
+ * seller declaration for the CURRENT policy version; publish/relist/edit run
+ * reviewListing() — a hit goes to the moderators, never an automatic refusal.
  * Photos are added only by the image pipeline (photos.js).
  */
 const { FieldValue, Timestamp } = require('firebase-admin/firestore');
-const { CONFIG: REP, trustLevelOf } = require('../reputation/core');
-const { MARKET, assertMarketplaceOpen, activeListingLimit, categoryAllowed, fail } = require('./policy');
+const { trustLevelOf } = require('../reputation/core');
+const {
+  MARKET, LISTING_REGIONS, reviewListing, currentPolicyVersion, assertMarketplaceOpen, activeListingLimit, categoryAllowed, fail,
+} = require('./policy');
 
 const DAY = 86_400_000;
 const TX = { maxAttempts: 15 };
-const LIVE = ['active', 'reserved'];
+/** Counted against the per-trust limit: everything that is (or is about to be) public. */
+const LIVE = ['active', 'reserved', 'pending-review'];
 const L = MARKET.listing;
 
 const str = (v, max, { required = false } = {}) => {
@@ -41,7 +50,7 @@ const cleanFields = (input) => {
   if (!MARKET.conditions.includes(f.condition)) bad('condition');
   if (!Number.isInteger(f.price) || f.price < 0 || f.price > L.maxPriceGel) bad('price');
   if (typeof f.negotiable !== 'boolean') bad('negotiable');
-  if (!REP.regions.includes(f.region)) bad('region');
+  if (!LISTING_REGIONS.includes(f.region)) bad('region'); // domesticOnly: Georgia's regions only
   if (f.buildId !== undefined && f.buildId !== null && (typeof f.buildId !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(f.buildId))) bad('buildId');
   return {
     title, description, brand, model, lang: f.lang, category: f.category, condition: f.condition,
@@ -56,11 +65,30 @@ const sellerOf = async (tx, db, uid) => {
   return user;
 };
 
+/** The seller's declaration must name the policy version in force. */
+const assertDeclaration = (declaration, configSnap) => {
+  const version = currentPolicyVersion(configSnap);
+  if (!declaration || declaration.accepted !== true) throw fail('failed-precondition', 'declaration-required');
+  if (version === undefined || declaration.policyVersion !== version) throw fail('failed-precondition', 'declaration-outdated');
+  return version;
+};
+
+/** What a policy hit writes: the moderators' queue reads `status` + `moderation`. */
+const moderationEntry = (review, extra = {}) => ({
+  flags: review.flags.map((f) => ({ ruleId: f.ruleId, kind: f.kind, keyword: f.keyword })),
+  reason: review.reason,
+  createdAt: FieldValue.serverTimestamp(),
+  ...extra,
+});
+
 /**
- * Create a draft, or edit an existing listing's text fields (any status
- * except sold/removed). Creating needs the marketplace to be open.
+ * Create a draft, or edit an existing listing (draft, active, expired,
+ * pending-review). Every save carries the seller declaration for the current
+ * policy version. Creating needs the marketplace to be open. Editing an
+ * ACTIVE listing re-runs the policy check; a hit sends it to the moderators.
+ * A reserved listing cannot be edited while its deal is open.
  */
-const saveListing = (db, { uid, listingId, fields }) => db.runTransaction(async (tx) => {
+const saveListing = (db, { uid, listingId, fields, declaration }) => db.runTransaction(async (tx) => {
   const clean = cleanFields(fields);
   const ref = listingId ? db.doc(`listings/${listingId}`) : db.collection('listings').doc();
   const [existing, config, build] = await Promise.all([
@@ -72,17 +100,33 @@ const saveListing = (db, { uid, listingId, fields }) => db.runTransaction(async 
   if (clean.buildId && (!build || !build.exists || build.get('ownerUid') !== uid)) throw fail('invalid-argument', 'bad-buildId');
   const now = FieldValue.serverTimestamp();
   const { buildId, ...rest } = clean;
+  if (!existing) assertMarketplaceOpen(config); // a closed marketplace says so first
+  const policyVersion = assertDeclaration(declaration, config);
+  const declared = { declaration: { policyVersion, acceptedAt: now } };
 
   if (!existing) {
-    assertMarketplaceOpen(config);
-    tx.create(ref, { ...rest, ...(buildId ? { buildId } : {}), sellerUid: uid, photos: [], status: 'draft', createdAt: now, updatedAt: now });
+    tx.create(ref, { ...rest, ...(buildId ? { buildId } : {}), ...declared, sellerUid: uid, photos: [], status: 'draft', createdAt: now, updatedAt: now });
     return { listingId: ref.id, status: 'draft' };
   }
   if (!existing.exists) throw fail('not-found', 'listing-not-found');
   if (existing.get('sellerUid') !== uid) throw fail('permission-denied', 'not-seller');
-  if (['sold', 'removed'].includes(existing.get('status'))) throw fail('failed-precondition', 'listing-closed');
-  tx.update(ref, { ...rest, buildId: buildId || FieldValue.delete(), updatedAt: now });
-  return { listingId: ref.id, status: existing.get('status') };
+  const status = existing.get('status');
+  if (['sold', 'removed'].includes(status)) throw fail('failed-precondition', 'listing-closed');
+  if (status === 'reserved') throw fail('failed-precondition', 'listing-reserved');
+
+  const patch = { ...rest, buildId: buildId || FieldValue.delete(), ...declared, updatedAt: now };
+  const review = reviewListing(clean.category, clean.title, clean.description);
+  let next = status;
+  if (status === 'active' || status === 'pending-review') patch.restrictedRuleIds = review.restrictedRuleIds;
+  if (status === 'active' && review.reason) {
+    next = 'pending-review';
+    Object.assign(patch, { status: next, moderation: moderationEntry(review, { previousStatus: 'active' }) });
+  } else if (status === 'pending-review' && existing.get('moderation.reason') !== 'reports') {
+    // Still waiting for a moderator; the queue shows what the text says now.
+    Object.assign(patch, { 'moderation.flags': moderationEntry(review).flags, ...(review.reason ? { 'moderation.reason': review.reason } : {}) });
+  }
+  tx.update(ref, patch);
+  return { listingId: ref.id, status: next };
 }, TX);
 
 /**
@@ -111,25 +155,33 @@ const listingAction = (db, { uid, listingId, action, nowMs }) => db.runTransacti
   const ts = Timestamp.fromMillis(now);
   const expires = Timestamp.fromMillis(now + L.expiryDays * DAY);
 
+  /** Publish/relist: gate, declaration, photo, limit — then active, or the moderators' queue. */
   const goLive = async (patch) => {
     assertMarketplaceOpen(config);
     const seller = await sellerOf(tx, db, uid);
     if (!categoryAllowed(listing.get('category'))) throw fail('failed-precondition', 'category-not-allowed');
+    const decl = listing.get('declaration');
+    if (!decl || decl.policyVersion !== currentPolicyVersion(config)) throw fail('failed-precondition', 'declaration-required');
     if ((listing.get('photos') || []).length < L.minPhotos) throw fail('failed-precondition', 'needs-photo');
     const trust = trustLevelOf(seller.data());
     if (await liveCount(tx, db, uid) >= activeListingLimit(trust)) throw fail('resource-exhausted', 'listing-limit');
-    tx.update(ref, { ...patch, ...sellerCard(seller), status: 'active', expiresAt: expires, sortAt: ts, sellerTrusted: trust >= 1, updatedAt: ts });
+    const review = reviewListing(listing.get('category'), listing.get('title') || '', listing.get('description') || '');
+    const common = { ...patch, ...sellerCard(seller), sellerTrusted: trust >= 1, restrictedRuleIds: review.restrictedRuleIds, updatedAt: ts };
+    if (review.reason) {
+      tx.update(ref, { ...common, status: 'pending-review', moderation: moderationEntry(review, { previousStatus: status }) });
+      return 'pending-review';
+    }
+    tx.update(ref, { ...common, status: 'active', expiresAt: expires, sortAt: ts, moderation: FieldValue.delete() });
+    return 'active';
   };
 
   switch (action) {
     case 'publish':
       if (status !== 'draft') throw fail('failed-precondition', 'bad-transition');
-      await goLive({ publishedAt: ts });
-      return { status: 'active' };
+      return { status: await goLive({ publishedAt: ts }) };
     case 'relist':
       if (status !== 'expired') throw fail('failed-precondition', 'bad-transition');
-      await goLive({ relistedAt: ts });
-      return { status: 'active' };
+      return { status: await goLive({ relistedAt: ts }) };
     case 'bump': {
       if (status !== 'active') throw fail('failed-precondition', 'bad-transition');
       const last = (listing.get('bumpedAt') || listing.get('publishedAt'));

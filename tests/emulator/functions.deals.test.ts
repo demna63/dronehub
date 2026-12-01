@@ -142,3 +142,21 @@ describe('dealAction (transactions)', () => {
     expect(await reasonOf(act('buyer2', 'request', 'l1'))).toBe('restricted');
   });
 });
+
+describe('a reserved listing hidden by reports', () => {
+  beforeEach(async () => {
+    await clearEmulator();
+    await Promise.all([adminDb.doc('users/buyer').set({ id: 'buyer' }), adminDb.doc('users/seller').set({ id: 'seller' }), listing()]);
+  });
+
+  it('cancelling its deal makes a moderator approval bring it back active, not reserved', async () => {
+    await act('buyer', 'request', 'l1');
+    await act('seller', 'accept');
+    await adminDb.doc('listings/l1').update({ status: 'pending-review', moderation: { reason: 'reports', flags: [], previousStatus: 'reserved' } });
+    await act('buyer', 'cancel');
+    const l = await L();
+    expect(l.status).toBe('pending-review');
+    expect(l.moderation.previousStatus).toBe('active');
+    expect(l.reservedDealId).toBeUndefined();
+  });
+});

@@ -7,7 +7,7 @@ import { useLanguage } from '../../contexts/useLanguage';
 import { useInfiniteScroll } from '../../hooks/useInfiniteScroll';
 import { LISTING_CATEGORIES } from '../../contracts/listingCategories';
 import { MARKETPLACE } from '../../config/marketplace';
-import { REPUTATION } from '../../config/reputation';
+import { LISTING_REGIONS } from '../../config/marketplaceReview';
 import { isMarketplaceOpen } from '../../config/marketplace-policy';
 import { effectiveSort, fetchListingsPage, type ListingFilters, type ListingSort } from '../../services/listingsService';
 import type { Listing, User } from '../../types';
@@ -40,7 +40,7 @@ const ListingsPage: React.FC<ListingsPageProps> = ({ currentUser, onLoginRequest
   const filters: ListingFilters = useMemo(() => ({
     category: categoryId && (LISTING_CATEGORIES as readonly string[]).includes(categoryId) ? categoryId : undefined,
     condition: MARKETPLACE.conditions.includes(params.get('condition') ?? '') ? params.get('condition') ?? undefined : undefined,
-    region: REPUTATION.regions.includes(params.get('region') ?? '') ? params.get('region') ?? undefined : undefined,
+    region: LISTING_REGIONS.includes(params.get('region') ?? '') ? params.get('region') ?? undefined : undefined,
     minPrice: intOrUndefined(params.get('min')),
     maxPrice: intOrUndefined(params.get('max')),
     trustedOnly: params.get('trusted') === '1',
@@ -130,7 +130,7 @@ const ListingsPage: React.FC<ListingsPageProps> = ({ currentUser, onLoginRequest
           <span className={LABEL}>{t('listing_region')}</span>
           <select className={FIELD} value={filters.region ?? ''} onChange={(e) => setParam('region', e.target.value)}>
             <option value="">{t('listing_all')}</option>
-            {REPUTATION.regions.map((r) => <option key={r} value={r}>{t(regionKey(r))}</option>)}
+            {LISTING_REGIONS.map((r) => <option key={r} value={r}>{t(regionKey(r))}</option>)}
           </select>
         </label>
         <label>

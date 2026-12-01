@@ -292,11 +292,11 @@ exports.dealAction = onCall({ region: 'us-central1', cors: true }, (request) => 
 exports.saveListing = onCall({ region: 'us-central1', cors: true }, (request) => {
   const uid = request.auth && request.auth.uid;
   if (!uid) throw new HttpsError('unauthenticated', 'Sign in.');
-  const { listingId, fields } = request.data || {};
+  const { listingId, fields, declaration } = request.data || {};
   if (listingId !== undefined && listingId !== null && (typeof listingId !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(listingId))) {
     throw new HttpsError('invalid-argument', 'bad-listingId');
   }
-  return listings.saveListing(db, { uid, listingId: listingId || null, fields });
+  return listings.saveListing(db, { uid, listingId: listingId || null, fields, declaration });
 });
 
 exports.listingAction = onCall({ region: 'us-central1', cors: true }, (request) => {

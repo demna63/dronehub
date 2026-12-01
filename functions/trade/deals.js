@@ -51,6 +51,11 @@ const dealAction = (db, { uid, action, listingId, dealId }) => db.runTransaction
   if ((action === 'cancel' || action === 'decline') && reservedFor === id && listingStatus === 'reserved') {
     nextListing = { status: 'active', reservedDealId: FieldValue.delete(), updatedAt: now };
   }
+  // Reported while reserved (pending-review, reason 'reports'): the deal ends, so a
+  // moderator's approval must bring it back as active, not reserved.
+  if ((action === 'cancel' || action === 'decline') && reservedFor === id && listingStatus === 'pending-review') {
+    nextListing = { reservedDealId: FieldValue.delete(), 'moderation.previousStatus': 'active', updatedAt: now };
+  }
   if (action === 'confirm' && next.status === 'completed') {
     nextListing = { status: 'sold', soldDealId: id, reservedDealId: FieldValue.delete(), soldAt: now, updatedAt: now };
   }

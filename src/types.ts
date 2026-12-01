@@ -611,7 +611,7 @@ export interface PrivateContact {
 // TRADE: classifieds (listings/*, threads/*). Written only by Cloud Functions,
 // except messages and a participant's own unread reset.
 // ---------------------------------------------------------------------------
-export type ListingStatus = 'draft' | 'active' | 'reserved' | 'sold' | 'expired' | 'removed';
+export type ListingStatus = 'draft' | 'pending-review' | 'active' | 'reserved' | 'sold' | 'expired' | 'removed';
 export type ListingCondition = 'new' | 'like-new' | 'used' | 'for-parts';
 
 export interface Listing {
@@ -634,7 +634,20 @@ export interface Listing {
   photos: string[];
   buildId?: string;
   status: ListingStatus;
-  removedReason?: 'seller' | 'pending-review' | 'moderator';
+  removedReason?: 'seller' | 'moderator';
+  /** Written by the server: the seller's acceptance of the policy version in force. */
+  declaration?: { policyVersion: number; acceptedAt?: TimestampLike };
+  /** Set by the server when the listing waits for (or got) a moderator decision. */
+  moderation?: {
+    reason: 'policy-keyword' | 'restricted-category' | 'reports';
+    flags: Array<{ ruleId: string; kind: 'prohibited' | 'restricted'; keyword: string }>;
+    previousStatus?: ListingStatus;
+    reportCount?: number;
+    createdAt?: TimestampLike;
+    decision?: { action: 'approve' | 'remove'; by: string; at?: TimestampLike };
+  };
+  /** Restricted policy rules that apply to this listing (their buyer notice is shown). */
+  restrictedRuleIds?: string[];
   expiresAt?: TimestampLike;
   publishedAt?: TimestampLike;
   bumpedAt?: TimestampLike;

@@ -98,6 +98,16 @@ export const watchListing = (
   onError,
 );
 
+/** Moderators' queue: listings waiting for a decision (policy hit or reports), oldest first. */
+export const listPendingListings = async (): Promise<Listing[]> => {
+  const snap = await getDocs(query(collection(db, LISTINGS), where('status', '==', 'pending-review'), limit(100)));
+  return snap.docs
+    .map((d) => asListing(d.id, d.data()))
+    .sort((a, b) => (toMillis(a.moderation?.createdAt) - toMillis(b.moderation?.createdAt)));
+};
+
+const toMillis = (v: unknown): number => (v && typeof (v as { toMillis?: () => number }).toMillis === 'function' ? (v as { toMillis: () => number }).toMillis() : 0);
+
 export const listMyListings = async (uid: string): Promise<Listing[]> => {
   const snap = await getDocs(query(collection(db, LISTINGS), where('sellerUid', '==', uid), orderBy('updatedAt', 'desc'), limit(100)));
   return snap.docs.map((d) => asListing(d.id, d.data()));
@@ -113,8 +123,13 @@ const callable = async <Req, Res>(name: string, data: Req): Promise<Res> => {
   return (await call(data)).data;
 };
 
-export const saveListing = (fields: ListingFields, listingId?: string) =>
-  callable<{ listingId?: string; fields: ListingFields }, { listingId: string; status: ListingStatus }>('saveListing', { listingId, fields });
+export interface SellerDeclaration { accepted: true; policyVersion: number }
+
+/** Every save carries the seller's declaration for the policy version the seller was shown. */
+export const saveListing = (fields: ListingFields, declaration: SellerDeclaration, listingId?: string) =>
+  callable<{ listingId?: string; fields: ListingFields; declaration: SellerDeclaration }, { listingId: string; status: ListingStatus }>(
+    'saveListing', { listingId, fields, declaration },
+  );
 
 export type ListingActionName = 'publish' | 'bump' | 'relist' | 'withdraw' | 'markSold' | 'remove';
 
@@ -150,6 +165,8 @@ export const listingErrorKey = (error: unknown): string => {
     case 'category-not-allowed':
     case 'bad-category': return 'listing_err_category';
     case 'listing-reserved': return 'listing_err_reserved';
+    case 'declaration-required': return 'listing_err_declaration';
+    case 'declaration-outdated': return 'listing_err_declaration_outdated';
     case 'bad-title': return 'listing_err_title';
     case 'bad-price': return 'listing_err_price';
     case 'bad-region': return 'listing_err_region';

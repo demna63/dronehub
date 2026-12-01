@@ -15,7 +15,7 @@ interface MyListingsPageProps {
   onLoginRequest: () => void;
 }
 
-const ORDER: readonly ListingStatus[] = ['active', 'reserved', 'draft', 'expired', 'sold', 'removed'];
+const ORDER: readonly ListingStatus[] = ['pending-review', 'active', 'reserved', 'draft', 'expired', 'sold', 'removed'];
 
 /** "My listings": every status, grouped, with the live-listing allowance. */
 const MyListingsPage: React.FC<MyListingsPageProps> = ({ currentUser, authPending, onLoginRequest }) => {
@@ -42,7 +42,7 @@ const MyListingsPage: React.FC<MyListingsPageProps> = ({ currentUser, authPendin
     );
   }
 
-  const live = (items ?? []).filter((l) => l.status === 'active' || l.status === 'reserved').length;
+  const live = (items ?? []).filter((l) => l.status === 'active' || l.status === 'reserved' || l.status === 'pending-review').length;
   const limit = activeListingLimit(typeof currentUser.trustLevel === 'number' ? currentUser.trustLevel : 0);
 
   return (

@@ -77,7 +77,7 @@ describe('ListingPage', () => {
     listings.getListing.mockResolvedValue(listing({ title: 'Goggles X' }));
     page(null);
     expect(await screen.findByText(/1,250 ₾/)).toBeInTheDocument();
-    expect(screen.getByRole('note')).toHaveTextContent(/Do not pay in advance/);
+    expect(screen.getAllByRole('note').some((n) => /Do not pay in advance/.test(n.textContent ?? ''))).toBe(true);
     expect(screen.getByRole('button', { name: 'Message' })).toBeInTheDocument();
   });
 

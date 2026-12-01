@@ -8,7 +8,7 @@ import { markThreadRead, messageFits, sendMessage, watchMessages, watchThread } 
 import { formatClockTime, formatShortDate } from '../../utils/dates';
 import DealRequestPanel from '../deals/DealRequestPanel';
 import ReportButton from '../moderation/ReportButton';
-import AntiScamNotice from './AntiScamNotice';
+import { CategoryNotices, SafetyNotice } from './PolicyNotices';
 import SellerCard from './SellerCard';
 import type { Listing, TradeMessage, TradeThread, User } from '../../types';
 import { BTN_OUTLINE, BTN_PRIMARY, CARD, FIELD, formatGel } from './tradeUi';
@@ -138,7 +138,8 @@ const ThreadPage: React.FC<ThreadPageProps> = ({ currentUser, authPending, onLog
       </section>
 
       <aside className="space-y-4">
-        <AntiScamNotice />
+        <SafetyNotice />
+        {listing && <CategoryNotices category={listing.category} restrictedRuleIds={listing.restrictedRuleIds} />}
         {iAmBuyer
           ? <SellerCard uid={thread.sellerUid} signedIn label={t('trade_seller')} />
           : <SellerCard uid={thread.buyerUid} signedIn label={t('trade_buyer')} />}
@@ -146,7 +147,7 @@ const ThreadPage: React.FC<ThreadPageProps> = ({ currentUser, authPending, onLog
           <div className={`${CARD} p-4`}><DealRequestPanel listing={listing} currentUser={currentUser} onLoginClick={onLoginRequest} /></div>
         )}
         {!iAmBuyer && <Link to="/deals" className={`${BTN_OUTLINE} w-full`}>{t('nav_deals')}</Link>}
-        <ReportButton currentUser={currentUser} targetType="thread" targetId={thread.id} onLoginClick={onLoginRequest} />
+        <ReportButton label={t('report_to_moderator')} currentUser={currentUser} targetType="thread" targetId={thread.id} onLoginClick={onLoginRequest} />
       </aside>
     </div>
   );

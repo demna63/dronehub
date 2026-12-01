@@ -17,10 +17,11 @@ const listing = (status: string, extra: Record<string, unknown> = {}) => ({
 beforeEach(async () => {
   await env.clearFirestore();
   await seed(env, {
-    'config/marketplace': { listingsEnabled: true },
+    'config/marketplace': { reviewed: true, version: 1 },
     'listings/active': listing('active'),
     'listings/draft': listing('draft'),
     'listings/removed': listing('removed'),
+    'listings/pending': listing('pending-review', { moderation: { reason: 'restricted-category', flags: [] } }),
   });
 });
 
@@ -42,9 +43,32 @@ describe('listings', () => {
     await assertFails(as('seller').doc('listings/active').delete());
   });
 
+  it('a listing waiting for moderation is hidden from the public; seller and moderators see it', async () => {
+    await assertFails(anon().doc('listings/pending').get());
+    await assertFails(as('stranger').doc('listings/pending').get());
+    await assertSucceeds(as('seller').doc('listings/pending').get());
+    await assertSucceeds(mod().collection('listings').where('status', '==', 'pending-review').get());
+    await assertFails(as('stranger').collection('listings').where('status', '==', 'pending-review').get());
+  });
+
+  // The policy (declaration + version, domestic region, the gate) is enforced
+  // in saveListing/listingAction (functions.listings.test.ts). The rules make
+  // that the ONLY path: no client field write gets past them.
+  it.each([
+    ['a listing with a valid declaration, region and the marketplace open', () => as('seller').collection('listings').add(
+      listing('draft', { region: 'tbilisi', declaration: { policyVersion: 1 } }))],
+    ['status active over a server-set pending-review', () => as('seller').doc('listings/pending').update({ status: 'active' })],
+    ['its own moderation field', () => as('seller').doc('listings/active').update({ moderation: { reason: 'reports', flags: [] } })],
+    ['clearing moderation on a pending listing', () => as('seller').doc('listings/pending').update({ moderation: null })],
+    ['a declaration', () => as('seller').doc('listings/draft').update({ declaration: { policyVersion: 1 } })],
+    ['a region outside the enum', () => as('seller').doc('listings/draft').update({ region: 'outside-georgia' })],
+  ])('the client cannot write %s', async (_l, write) => {
+    await assertFails(write());
+  });
+
   it('config/marketplace is readable and never client-writable', async () => {
     await assertSucceeds(anon().doc('config/marketplace').get());
-    await assertFails(as('seller').doc('config/marketplace').set({ listingsEnabled: true }));
+    await assertFails(as('seller').doc('config/marketplace').set({ reviewed: true, version: 1 }));
   });
 });
 
