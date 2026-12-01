@@ -14,6 +14,7 @@ const recent = require('./reputation/recent');
 const phone = require('./reputation/phone');
 const rsvp = require('./fly/rsvp');
 const spotGeo = require('./fly/spotGeo');
+const qa = require('./reputation/qa');
 const { getAuth } = require('firebase-admin/auth');
 const { onSchedule } = require('firebase-functions/v2/scheduler');
 const { TELEMETRY, clampRating, applyRating } = require('./rating');
@@ -268,6 +269,38 @@ const adjustCommentCount = async (postId, delta) => {
 // scripts/migrate-learn.mjs and no longer counted.
 exports.onLearnBuildWritten = onDocumentWritten({ document: 'builds/{buildId}', region: FIRESTORE_REGION }, (event) =>
   learn.syncBuild(db, event.params.buildId));
+
+// =============================================================================
+// LEARN — Q&A (functions/reputation/qa.js)
+// =============================================================================
+exports.acceptAnswer = onCall({ region: 'us-central1', cors: true }, (request) => {
+  const uid = request.auth && request.auth.uid;
+  if (!uid) throw new HttpsError('unauthenticated', 'Sign in.');
+  const { questionId, answerId } = request.data || {};
+  return qa.acceptAnswer(db, {
+    questionId: qa.assertId(questionId, 'question'),
+    answerId: answerId === null || answerId === undefined ? null : qa.assertId(answerId, 'answer'),
+    callerUid: uid,
+  });
+});
+
+exports.voteAnswer = onCall({ region: 'us-central1', cors: true }, (request) => {
+  const uid = request.auth && request.auth.uid;
+  if (!uid) throw new HttpsError('unauthenticated', 'Sign in.');
+  const { questionId, answerId, value } = request.data || {};
+  return qa.voteAnswer(db, {
+    questionId: qa.assertId(questionId, 'question'), answerId: qa.assertId(answerId, 'answer'), voterUid: uid, value: Number(value),
+  });
+});
+
+const answerDoc = { document: 'questions/{questionId}/answers/{answerId}', region: FIRESTORE_REGION };
+exports.onAnswerCreated = onDocumentCreated(answerDoc, (event) => qa.recountAnswers(db, event.params.questionId));
+exports.onAnswerDeleted = onDocumentDeleted(answerDoc, async (event) => {
+  await qa.releaseAcceptedOnDelete(db, event.params);
+  await qa.recountAnswers(db, event.params.questionId);
+});
+exports.onQuestionDeleted = onDocumentDeleted({ document: 'questions/{questionId}', region: FIRESTORE_REGION }, (event) =>
+  qa.releaseAcceptedOnDelete(db, { questionId: event.params.questionId, answerId: null }));
 
 // =============================================================================
 // REPUTATION — FLY (functions/reputation/fly.js)

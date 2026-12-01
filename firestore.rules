@@ -437,6 +437,64 @@ service cloud.firestore {
       allow delete: if isOwner(resource.data.ownerUid) || isModerator() || isAdmin();
     }
 
+    // ---- LEARN: Q&A ---------------------------------------------------------
+    // acceptedAnswerId, answersCount, answer votes and the "answered" status are
+    // server-owned (acceptAnswer / voteAnswer / onAnswer* in functions).
+    function questionTextOk() {
+      let d = request.resource.data;
+      return d.title is string && d.title.size() >= 5 && d.title.size() <= 200
+        && d.body is string && d.body.size() > 0 && d.body.size() <= 10000
+        && d.lang in ['ka', 'en']
+        && (!('tags' in d) || (d.tags is list && d.tags.size() <= 8))
+        && (!('discipline' in d) || d.discipline in disciplineIds())
+        && (!('buildId' in d) || (d.buildId is string && d.buildId.size() <= 128));
+    }
+
+    match /questions/{questionId} {
+      allow read: if true;
+      allow create: if isAuthenticated()
+        && !isRestricted()
+        && request.resource.data.authorUid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['authorUid', 'title', 'body', 'lang', 'tags', 'discipline', 'buildId', 'status', 'createdAt'])
+        && request.resource.data.status == 'open'
+        && questionTextOk();
+      // The author edits the text or closes / reopens. Reopening restores what
+      // the server last set: answered if an answer is accepted, else open.
+      allow update: if isOwnerEdit('authorUid', ['title', 'body', 'tags', 'discipline', 'buildId', 'status', 'updatedAt'])
+        && !isRestricted()
+        && questionTextOk()
+        && (request.resource.data.status == resource.data.status
+          || request.resource.data.status == 'closed'
+          || (resource.data.status == 'closed'
+            && request.resource.data.status == (resource.data.get('acceptedAnswerId', null) != null ? 'answered' : 'open')));
+      // An author deletes a question nobody has answered; moderators any.
+      allow delete: if (isOwner(resource.data.authorUid) && resource.data.get('answersCount', 0) == 0)
+        || isModerator() || isAdmin();
+
+      match /answers/{answerId} {
+        allow read: if true;
+        allow create: if isAuthenticated()
+          && !isRestricted()
+          && request.resource.data.authorUid == request.auth.uid
+          && request.resource.data.keys().hasOnly(['authorUid', 'body', 'createdAt'])
+          && request.resource.data.body is string
+          && request.resource.data.body.size() > 0
+          && request.resource.data.body.size() <= 10000
+          && get(/databases/$(database)/documents/questions/$(questionId)).data.status != 'closed';
+        allow update: if isOwnerEdit('authorUid', ['body', 'updatedAt'])
+          && !isRestricted()
+          && request.resource.data.body is string
+          && request.resource.data.body.size() > 0
+          && request.resource.data.body.size() <= 10000;
+        allow delete: if isOwner(resource.data.authorUid) || isModerator() || isAdmin();
+
+        match /votes/{uid} {
+          allow read: if isOwner(uid);
+          allow write: if false;
+        }
+      }
+    }
+
     match /droneBuilds/{buildId} {
       allow read: if true;
       allow create: if isAuthenticated()
