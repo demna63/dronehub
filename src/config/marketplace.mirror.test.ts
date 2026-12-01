@@ -10,9 +10,8 @@ import { translations } from '../utils/translations';
 const read = (p: string) => readFileSync(resolve(__dirname, '../..', p), 'utf8');
 
 describe('marketplace config', () => {
-  it('ships closed: the policy is not reviewed yet', () => {
-    expect(MARKETPLACE_POLICY.reviewed).toBe(false);
-    expect(marketplaceOpen()).toBe(false);
+  it('the UI flag follows the reviewed policy (the server checks it again with config/marketplace)', () => {
+    expect(marketplaceOpen()).toBe(MARKETPLACE_POLICY.reviewed);
   });
 
   it('listing categories = whole items + the LEARN parts taxonomy (no copy)', () => {

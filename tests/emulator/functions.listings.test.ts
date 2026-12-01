@@ -35,7 +35,10 @@ beforeEach(async () => {
     adminDb.doc('builds/b1').set({ ownerUid: 'seller', title: 'Apex' }),
   ]);
 });
-afterEach(() => { policy.reviewed = false; policy.prohibitedCategories = []; });
+// Every test starts closed whatever the shipped file says; open() opens it.
+const SHIPPED_REVIEWED = policy.reviewed;
+beforeEach(() => { policy.reviewed = false; policy.prohibitedCategories = []; });
+afterEach(() => { policy.reviewed = SHIPPED_REVIEWED; policy.prohibitedCategories = []; });
 
 describe('policy gate', () => {
   it('while the policy is not reviewed, nobody creates a listing — even with the switch on', async () => {

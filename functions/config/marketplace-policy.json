@@ -6,7 +6,7 @@
     "spectrum": "Radio spectrum in Georgia is managed by the Communications Commission (comcom.ge). No specific power/frequency limit is stated here on purpose — not verified.",
     "lithium_mail": "UPU: postal operators decide whether they accept lithium cells/batteries; many refuse loose batteries (upu.int dangerous-goods flyer)."
   },
-  "reviewed": false,
+  "reviewed": true,
   "version": 1,
   "prohibitedCategories": [],
   "restrictedCategories": [
