@@ -29,7 +29,8 @@ service cloud.firestore {
     // client that could write any of them could fake its own reputation.
     function serverOwnedProfileFields() {
       return ['stats', 'trustLevel', 'restricted', 'restrictedReason',
-              'reputation', 'isAdmin', 'role', 'isVerified', 'isBanned'];
+              'reputation', 'isAdmin', 'role', 'isVerified', 'isBanned',
+              'phoneVerified', 'phoneVerifiedAt'];
     }
 
     function regionIds() {
@@ -87,7 +88,7 @@ service cloud.firestore {
       return request.resource.data.isAdmin == false
         && request.resource.data.role == 'pilot'
         && request.resource.data.reputation == 0
-        && !request.resource.data.keys().hasAny(['stats', 'trustLevel', 'restricted', 'restrictedReason'])
+        && !request.resource.data.keys().hasAny(['stats', 'trustLevel', 'restricted', 'restrictedReason', 'phoneVerified', 'phoneVerifiedAt'])
         && profileReputationFieldsOk();
     }
 
@@ -107,57 +108,94 @@ service cloud.firestore {
         || (request.resource.data[field] is string && request.resource.data[field].size() <= max);
     }
 
-    // A pin may carry several of the five types. Older documents have only
-    // `type`, and a cached client still creates them that way, so `types` stays
-    // optional. Once it is present it has to be a short list of known ids and
-    // the primary `type` has to be one of them.
-    function spotTypesOk() {
-      return (!('types' in request.resource.data)
-          && (!('type' in request.resource.data)
-            || (request.resource.data.type is string
-              && request.resource.data.type.size() > 0
-              && request.resource.data.type.size() <= 40)))
-        || (('types' in request.resource.data)
-          && request.resource.data.types is list
-          && request.resource.data.types.size() >= 1
-          && request.resource.data.types.size() <= 5
-          && request.resource.data.types.hasOnly(['bando', 'cinematic', 'freestyle', 'racing', 'open'])
-          && request.resource.data.type is string
-          && request.resource.data.type in request.resource.data.types);
+    // ---- FLY: spots ---------------------------------------------------------
+    // Enums mirror functions/config/reputation.json `fly`; the mirror test
+    // fails the build if they drift.
+    function spotTypeIds() {
+      return ['field', 'bando', 'mountain', 'urban', 'water', 'track', 'other'];
     }
 
-    function spotStatusOk() {
-      return !('status' in request.resource.data)
-        || request.resource.data.status == 'open'
-        || request.resource.data.status == 'closed';
+    function spotHazardIds() {
+      return ['power-lines', 'trees', 'people', 'traffic', 'water', 'airport', 'birds', 'strong-wind'];
+    }
+
+    function spotPermissionIds() {
+      return ['public', 'ask-owner', 'private', 'unknown'];
+    }
+
+    function spotVisibilityIds() {
+      return ['public', 'members'];
+    }
+
+    function eventLevelIds() {
+      return ['all', 'beginner', 'intermediate', 'advanced'];
+    }
+
+    // Missing trust level = 0 (a new account). Same document as isRestricted(),
+    // so the two cost one read between them.
+    function myTrustLevel() {
+      let path = /databases/$(database)/documents/users/$(request.auth.uid);
+      return exists(path) ? get(path).data.get('trustLevel', 0) : 0;
+    }
+
+    function optionalSubset(field, allowed, max) {
+      return !(field in request.resource.data)
+        || (request.resource.data[field] is list
+          && request.resource.data[field].size() <= max
+          && request.resource.data[field].hasOnly(allowed));
+    }
+
+    function photosOk() {
+      let d = request.resource.data;
+      return !('photos' in d)
+        || (d.photos is list && d.photos.size() <= 6
+          && (d.photos.size() < 1 || (d.photos[0] is string && d.photos[0].size() <= 2000))
+          && (d.photos.size() < 2 || (d.photos[1] is string && d.photos[1].size() <= 2000))
+          && (d.photos.size() < 3 || (d.photos[2] is string && d.photos[2].size() <= 2000))
+          && (d.photos.size() < 4 || (d.photos[3] is string && d.photos[3].size() <= 2000))
+          && (d.photos.size() < 5 || (d.photos[4] is string && d.photos[4].size() <= 2000))
+          && (d.photos.size() < 6 || (d.photos[5] is string && d.photos[5].size() <= 2000)));
     }
 
     function spotFlagOk(field) {
       return !(field in request.resource.data) || request.resource.data[field] is bool;
     }
 
-    function spotImageOk() {
-      return !('image' in request.resource.data)
-        || (request.resource.data.image is string && request.resource.data.image.size() <= 2000);
+    // `geohash` is not here: onSpotWritten derives it from lat/lng, so a client
+    // cannot file a pin under another area's queries.
+    function spotClientFields() {
+      return ['name', 'description', 'warnings', 'lat', 'lng', 'type', 'disciplines',
+              'hazards', 'permission', 'access', 'visibility', 'photos', 'parking',
+              'power', 'authorId', 'moderationStatus', 'createdAt', 'updatedAt'];
     }
 
     function spotDocumentOk() {
-      return request.resource.data.name is string
-        && request.resource.data.name.size() > 0
-        && request.resource.data.name.size() <= 200
+      let d = request.resource.data;
+      return d.keys().hasOnly(spotClientFields())
+        && d.name is string && d.name.size() > 0 && d.name.size() <= 200
         && withinSize('description', 2000)
         && withinSize('warnings', 1000)
-        && request.resource.data.lat is number
-        && request.resource.data.lat >= -90
-        && request.resource.data.lat <= 90
-        && request.resource.data.lng is number
-        && request.resource.data.lng >= -180
-        && request.resource.data.lng <= 180
-        && spotTypesOk()
-        && spotStatusOk()
+        && d.lat is number && d.lat >= -90 && d.lat <= 90
+        && d.lng is number && d.lng >= -180 && d.lng <= 180
+        && d.type in spotTypeIds()
+        && optionalSubset('disciplines', disciplineIds(), 6)
+        && optionalSubset('hazards', spotHazardIds(), 8)
+        && d.permission in spotPermissionIds()
+        && d.access in ['open', 'closed']
+        && d.visibility in spotVisibilityIds()
+        && photosOk()
         && spotFlagOk('parking')
-        && spotFlagOk('power')
-        && spotImageOk();
+        && spotFlagOk('power');
+    }
+
+    // Approved pins are public (or members-only); the author and moderators also
+    // see pending and rejected ones. Every branch is provable from a query's
+    // where-clauses, so the map can list with `moderationStatus == 'approved'`.
+    function spotReadable(spot) {
+      return (spot.moderationStatus == 'approved'
+          && (spot.visibility == 'public' || isAuthenticated()))
+        || (isAuthenticated() && spot.authorId == request.auth.uid)
+        || isModerator();
     }
 
     // An author edits their own content; they do not get to hand it to someone
@@ -360,19 +398,50 @@ service cloud.firestore {
     }
 
     match /spots/{spotId} {
-      allow read: if true;
+      allow read: if spotReadable(resource.data);
+      // Trust 1+ publishes directly; a new account's pin waits for a moderator.
       allow create: if isAuthenticated()
+        && !isRestricted()
         && request.resource.data.authorId == request.auth.uid
+        && request.resource.data.moderationStatus
+             == (myTrustLevel() >= 1 ? 'approved' : 'pending')
         && spotDocumentOk();
-      // Warnings, extra types, open/closed, parking, power and the photo URL
-      // are how the pilot keeps their own pin current. `authorId` is not on
-      // the list, so an edit cannot hand the pin to someone else.
+      // The author keeps the pin current. A new account may edit only while it
+      // is pending, so an approved pin cannot be rewritten past the moderator.
       allow update: if isAdmin()
         || (isOwnerEdit('authorId', [
-              'name', 'description', 'warnings', 'lat', 'lng', 'type', 'types',
-              'image', 'status', 'parking', 'power', 'updatedAt'
-            ]) && spotDocumentOk());
-      allow delete: if isOwner(resource.data.authorId) || isAdmin();
+              'name', 'description', 'warnings', 'lat', 'lng', 'type', 'disciplines',
+              'hazards', 'permission', 'access', 'visibility', 'photos', 'parking',
+              'power', 'updatedAt'
+            ])
+            && !isRestricted()
+            && (myTrustLevel() >= 1 || resource.data.moderationStatus == 'pending')
+            && spotDocumentOk())
+        || (isModerator()
+            && request.resource.data.diff(resource.data).affectedKeys()
+                 .hasOnly(['moderationStatus', 'moderatedBy', 'moderatedAt', 'updatedAt'])
+            && request.resource.data.moderationStatus in ['approved', 'rejected']
+            && request.resource.data.moderatedBy == request.auth.uid);
+      allow delete: if isOwner(resource.data.authorId) || isModerator() || isAdmin();
+
+      // Pilot notes on a spot (conditions, access changes). Visible wherever the
+      // spot is; writable only on an approved spot.
+      match /notes/{noteId} {
+        allow read: if spotReadable(get(/databases/$(database)/documents/spots/$(spotId)).data);
+        allow create: if isAuthenticated()
+          && !isRestricted()
+          && request.resource.data.keys().hasOnly(['authorId', 'text', 'createdAt'])
+          && request.resource.data.authorId == request.auth.uid
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0
+          && request.resource.data.text.size() <= 1000
+          && get(/databases/$(database)/documents/spots/$(spotId)).data.moderationStatus == 'approved';
+        allow update: if isOwnerEdit('authorId', ['text', 'updatedAt'])
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0
+          && request.resource.data.text.size() <= 1000;
+        allow delete: if isOwner(resource.data.authorId) || isModerator() || isAdmin();
+      }
     }
 
     match /chatRooms/{roomId}/messages/{messageId} {
@@ -415,49 +484,69 @@ service cloud.firestore {
     }
 
     // ---- FLY: group flights -------------------------------------------------
-    // Check-ins (`checkedIn`, `checkInMethod`, `confirmedBy`, `counted`) are
-    // written only by the checkInToEvent / confirmAttendance callables, which
-    // verify the time window and distance server-side. The client writes its
-    // RSVP status and nothing else.
+    // RSVPs, the waitlist, check-ins and completion are written only by Cloud
+    // Functions (rsvpToEvent, checkInToEvent, confirmAttendance, completeEvent),
+    // which hold capacity in a transaction and verify time and distance
+    // server-side. `goingCount`, `waitlistCount` and `completed` are theirs too.
+    function eventTimesOk() {
+      let d = request.resource.data;
+      return d.startsAt is timestamp
+        && d.startsAt > request.time
+        && d.endsAt is timestamp
+        && d.endsAt > d.startsAt
+        && d.endsAt <= d.startsAt + duration.value(12, 'h');
+    }
+
+    function coHostsOk() {
+      let d = request.resource.data;
+      return !('coHostUids' in d)
+        || (d.coHostUids is list && d.coHostUids.size() <= 3
+          && !(d.hostUid in d.coHostUids));
+    }
+
+    function eventTextOk() {
+      let d = request.resource.data;
+      return d.title is string && d.title.size() > 0 && d.title.size() <= 120
+        && withinSize('description', 2000)
+        && d.level in eventLevelIds();
+    }
+
     match /events/{eventId} {
       allow read: if true;
+      // Trust 1+, not restricted, on an approved spot.
       allow create: if isAuthenticated()
         && !isRestricted()
+        && myTrustLevel() >= 1
         && request.resource.data.hostUid == request.auth.uid
         && request.resource.data.keys().hasOnly(
-             ['hostUid', 'title', 'description', 'spotId', 'startsAt', 'durationMin', 'status', 'createdAt'])
-        && request.resource.data.title is string
-        && request.resource.data.title.size() > 0
-        && request.resource.data.title.size() <= 120
-        && withinSize('description', 2000)
+             ['hostUid', 'coHostUids', 'title', 'description', 'spotId', 'startsAt',
+              'endsAt', 'level', 'capacity', 'status', 'createdAt'])
+        && eventTextOk()
+        && eventTimesOk()
+        && coHostsOk()
+        && (!('capacity' in request.resource.data)
+          || (request.resource.data.capacity is int
+            && request.resource.data.capacity >= 2
+            && request.resource.data.capacity <= 100))
         && request.resource.data.spotId is string
         && exists(/databases/$(database)/documents/spots/$(request.resource.data.spotId))
-        && request.resource.data.startsAt is timestamp
-        && request.resource.data.startsAt > request.time
-        && request.resource.data.durationMin is int
-        && request.resource.data.durationMin >= 15
-        && request.resource.data.durationMin <= 720
+        && get(/databases/$(database)/documents/spots/$(request.resource.data.spotId))
+             .data.moderationStatus == 'approved'
         && request.resource.data.status == 'scheduled';
-      // The host edits the text, or cancels. Time and place are fixed once
-      // people have RSVP'd: moving them would let a host re-aim check-ins.
-      allow update: if isOwnerEdit('hostUid', ['title', 'description', 'status', 'updatedAt'])
+      // The host edits the text, level and co-hosts, or cancels a scheduled
+      // flight. Time, place and capacity are fixed once people have signed up:
+      // moving them would re-aim check-ins or bump people off the list.
+      allow update: if isOwnerEdit('hostUid', ['title', 'description', 'level', 'coHostUids', 'status', 'updatedAt'])
+        && resource.data.status == 'scheduled'
         && request.resource.data.status in ['scheduled', 'cancelled']
-        && request.resource.data.title is string
-        && request.resource.data.title.size() > 0
-        && request.resource.data.title.size() <= 120
-        && withinSize('description', 2000);
+        && eventTextOk()
+        && coHostsOk();
       allow delete: if false;
 
+      // Signed-in members see who is coming (uid and status, never contact).
       match /rsvps/{uid} {
-        allow read: if true;
-        allow create: if isOwner(uid)
-          && get(/databases/$(database)/documents/events/$(eventId)).data.status == 'scheduled'
-          && request.resource.data.keys().hasOnly(['status', 'createdAt', 'updatedAt'])
-          && request.resource.data.status in ['going', 'maybe', 'declined'];
-        allow update: if isOwner(uid)
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])
-          && request.resource.data.status in ['going', 'maybe', 'declined'];
-        allow delete: if false;
+        allow read: if isAuthenticated();
+        allow write: if false;
       }
     }
 

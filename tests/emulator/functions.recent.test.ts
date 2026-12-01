@@ -6,7 +6,10 @@ interface RecentModule {
 }
 interface LearnModule { countBuild: (db: unknown, id: string) => Promise<string> }
 interface RatingModule { applyRating: (db: unknown, uid: string, postId: string, axes: Record<string, number>) => Promise<unknown> }
-interface FlyModule { checkIn: (db: unknown, input: Record<string, unknown>) => Promise<unknown> }
+interface FlyModule {
+  checkIn: (db: unknown, input: Record<string, unknown>) => Promise<unknown>;
+  completeEvent: (db: unknown, input: Record<string, unknown>) => Promise<unknown>;
+}
 interface TradeModule { completeDeal: (db: unknown, id: string) => Promise<string>; countReview: (db: unknown, id: string) => Promise<string> }
 
 const { recomputeRecent } = functionsModule<RecentModule>('reputation/recent.js');
@@ -26,6 +29,7 @@ beforeEach(async () => {
   await Promise.all([
     adminDb.doc('users/alice').set(profile('alice', { trustLevel: 1 })),
     adminDb.doc('users/bob').set(profile('bob', { trustLevel: 1 })),
+    adminDb.doc('users/carol').set(profile('carol')),
   ]);
 });
 
@@ -40,7 +44,10 @@ describe('every counting transaction leaves a dated ledger entry', () => {
     await adminDb.doc('spots/s1').set({ name: 's', lat: 41.7, lng: 44.8 });
     const now = Timestamp.now().toMillis();
     await adminDb.doc('events/e1').set({ hostUid: 'bob', spotId: 's1', startsAt: Timestamp.fromMillis(now), status: 'scheduled' });
-    await fly.checkIn(adminDb, { eventId: 'e1', attendeeUid: 'alice', callerUid: 'alice', method: 'geo', position: { lat: 41.7, lng: 44.8 }, nowMs: now });
+    for (const uid of ['alice', 'carol']) {
+      await fly.checkIn(adminDb, { eventId: 'e1', attendeeUid: uid, callerUid: uid, method: 'geo', position: { lat: 41.7, lng: 44.8 }, nowMs: now });
+    }
+    await fly.completeEvent(adminDb, { eventId: 'e1', callerUid: 'bob', nowMs: now });
 
     await adminDb.doc('deals/l1_bob').set({
       listingId: 'l1', buyerUid: 'bob', sellerUid: 'alice', participants: ['bob', 'alice'],
@@ -52,7 +59,7 @@ describe('every counting transaction leaves a dated ledger entry', () => {
 
     const kinds = (await adminDb.collection('reputationLedger').get()).docs.map((d) => `${d.get('kind')}:${d.get('uid')}`).sort();
     expect(kinds).toEqual([
-      'build:alice', 'checkin:alice', 'deal:alice', 'deal:bob', 'hosted:bob', 'review:alice', 'vote:alice',
+      'build:alice', 'checkin:alice', 'checkin:carol', 'deal:alice', 'deal:bob', 'hosted:bob', 'review:alice', 'vote:alice',
     ]);
 
     await recomputeRecent(adminDb);

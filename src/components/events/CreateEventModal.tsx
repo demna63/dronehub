@@ -1,74 +1,79 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Modal from '../Modal';
+import SafetyNotice from '../fly/SafetyNotice';
 import { useLanguage } from '../../contexts/useLanguage';
 import { useToast } from '../../contexts/useToast';
-import { apiService } from '../../services/apiService';
+import { REPUTATION } from '../../config/reputation';
 import { createEvent } from '../../services/eventsService';
-import type { Spot, User } from '../../types';
+import { listApprovedSpots } from '../../services/spotsService';
+import { eventTimesFromForm, parseCapacity } from '../../utils/eventForm';
+import { millisToTbilisiWallTime } from '../../utils/tbilisiTime';
+import type { FlySpot, User } from '../../types';
 
 interface CreateEventModalProps {
   isOpen: boolean;
   currentUser: User;
   onClose: () => void;
   onCreated: (eventId: string) => void;
+  /** Opened from a spot page: that spot, fixed. Otherwise pick an approved spot. */
+  initialSpot?: FlySpot | null;
 }
 
-const DURATIONS = [60, 120, 180, 240] as const;
+const FLY = REPUTATION.fly;
 const TITLE_MAX = 120;
 const DESCRIPTION_MAX = 2000;
 
-const FIELD =
-  'w-full rounded-[10px] border border-white/[0.08] bg-bg px-3 py-2.5 text-sm text-ink placeholder:text-ink-3 focus:border-accent focus:outline-none';
+const FIELD = 'w-full rounded-[10px] border border-white/[0.08] bg-bg px-3 py-2.5 text-sm text-ink placeholder:text-ink-3 focus:border-accent focus:outline-none';
 const LABEL = 'mb-1.5 block text-xs font-bold text-ink-3';
 
-/** `YYYY-MM-DDTHH:mm` in local time, for <input type="datetime-local">. */
-const toLocalInput = (date: Date): string => {
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+const ERROR_KEY: Record<string, string> = {
+  'bad-time': 'event_err_bad_time',
+  'start-in-past': 'event_start_in_past',
+  'too-long': 'event_err_too_long',
 };
 
 /**
- * Schedule a group flight at an existing map spot. Time and place cannot be
- * changed afterwards (firestore.rules), so the form says so up front.
+ * Schedule a group flight on an approved spot, in Tbilisi time. Time, place and
+ * capacity cannot change afterwards (firestore.rules), so the form says so.
  */
-const CreateEventModal: React.FC<CreateEventModalProps> = ({ isOpen, currentUser, onClose, onCreated }) => {
+const CreateEventModal: React.FC<CreateEventModalProps> = ({ isOpen, currentUser, onClose, onCreated, initialSpot = null }) => {
   const { t } = useLanguage();
   const { showToast } = useToast();
-  const [spots, setSpots] = useState<Spot[]>([]);
+  const [spots, setSpots] = useState<FlySpot[]>(initialSpot ? [initialSpot] : []);
   const [spotsFailed, setSpotsFailed] = useState(false);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
-  const [spotId, setSpotId] = useState('');
-  const [startsAt, setStartsAt] = useState('');
-  const [durationMin, setDurationMin] = useState<number>(120);
+  const [spotId, setSpotId] = useState(initialSpot?.id ?? '');
+  const [date, setDate] = useState(() => millisToTbilisiWallTime(Date.now() + 24 * 3_600_000).date);
+  const [start, setStart] = useState('10:00');
+  const [end, setEnd] = useState('13:00');
+  const [level, setLevel] = useState<string>('all');
+  const [capacity, setCapacity] = useState('');
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen || initialSpot) return;
     let cancelled = false;
     setSpotsFailed(false);
-    apiService.getSpots()
-      .then((list) => { if (!cancelled) setSpots([...list].sort((a, b) => a.name.localeCompare(b.name))); })
+    listApprovedSpots()
+      .then((list) => { if (!cancelled) setSpots(list); })
       .catch(() => { if (!cancelled) setSpotsFailed(true); });
     return () => { cancelled = true; };
-  }, [isOpen]);
+  }, [isOpen, initialSpot]);
 
-  const start = startsAt ? new Date(startsAt) : null;
-  const startInFuture = Boolean(start && start.getTime() > Date.now());
-  const canSubmit = title.trim().length > 0 && spotId !== '' && startInFuture && !busy;
+  const { times, error } = useMemo(() => eventTimesFromForm(date, start, end), [date, start, end]);
+  const cap = parseCapacity(capacity);
+  const spot = spots.find((s) => s.id === spotId) ?? null;
+  const canSubmit = title.trim().length > 0 && spot !== null && times !== null && cap.ok && !busy;
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!canSubmit || !start) return;
+    if (!canSubmit || !times || !spot) return;
     setBusy(true);
     try {
       const id = await createEvent({
-        hostUid: currentUser.id,
-        title,
-        description,
-        spotId,
-        startsAt: start,
-        durationMin,
+        hostUid: currentUser.id, title, description, spotId: spot.id,
+        startsAtMs: times.startsAtMs, endsAtMs: times.endsAtMs, level, capacity: cap.capacity,
       });
       showToast(t('event_created'), 'success');
       onCreated(id);
@@ -84,83 +89,66 @@ const CreateEventModal: React.FC<CreateEventModalProps> = ({ isOpen, currentUser
       <form onSubmit={(e) => { void submit(e); }} className="space-y-4">
         <div>
           <label htmlFor="event-title" className={LABEL}>{t('field_title')}</label>
-          <input
-            id="event-title"
-            className={FIELD}
-            value={title}
-            maxLength={TITLE_MAX}
-            onChange={(e) => setTitle(e.target.value)}
-            placeholder={t('event_title_placeholder')}
-            required
-          />
+          <input id="event-title" className={FIELD} required maxLength={TITLE_MAX} value={title}
+            placeholder={t('event_title_placeholder')} onChange={(e) => setTitle(e.target.value)} />
         </div>
 
         <div>
           <label htmlFor="event-spot" className={LABEL}>{t('event_field_spot')}</label>
-          <select id="event-spot" className={FIELD} value={spotId} onChange={(e) => setSpotId(e.target.value)} required>
+          <select id="event-spot" className={FIELD} value={spotId} disabled={Boolean(initialSpot)} onChange={(e) => setSpotId(e.target.value)}>
             <option value="">{t('event_spot_choose')}</option>
-            {spots.map((spot) => <option key={spot.id} value={spot.id}>{spot.name}</option>)}
+            {spots.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
           </select>
           {spotsFailed && <p role="alert" className="mt-1 text-xs text-red-400">{t('event_spots_failed')}</p>}
-          <p className="mt-1 text-xs text-ink-3">{t('event_spot_hint')}</p>
+          {!initialSpot && <p className="mt-1 text-xs text-ink-3">{t('event_spot_hint')}</p>}
         </div>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div>
-            <label htmlFor="event-start" className={LABEL}>{t('event_field_start')}</label>
-            <input
-              id="event-start"
-              type="datetime-local"
-              className={FIELD}
-              value={startsAt}
-              min={toLocalInput(new Date())}
-              onChange={(e) => setStartsAt(e.target.value)}
-              required
-            />
+        <fieldset>
+          <legend className={LABEL}>{t('event_field_when')} · {t('fly_tbilisi_time')}</legend>
+          <div className="grid grid-cols-3 gap-2">
+            <label className="block">
+              <span className="sr-only">{t('event_field_date')}</span>
+              <input type="date" className={FIELD} value={date} onChange={(e) => setDate(e.target.value)} />
+            </label>
+            <label className="block">
+              <span className="sr-only">{t('event_field_start')}</span>
+              <input type="time" className={FIELD} value={start} onChange={(e) => setStart(e.target.value)} />
+            </label>
+            <label className="block">
+              <span className="sr-only">{t('event_field_end')}</span>
+              <input type="time" className={FIELD} value={end} onChange={(e) => setEnd(e.target.value)} />
+            </label>
           </div>
-          <div>
-            <label htmlFor="event-duration" className={LABEL}>{t('event_field_duration')}</label>
-            <select
-              id="event-duration"
-              className={FIELD}
-              value={durationMin}
-              onChange={(e) => setDurationMin(Number(e.target.value))}
-            >
-              {DURATIONS.map((m) => <option key={m} value={m}>{t('event_duration_hours', { count: m / 60 })}</option>)}
+          {error && <p role="alert" className="mt-1 text-xs text-red-400">{t(ERROR_KEY[error] ?? 'event_err_bad_time', { hours: FLY.eventMaxDurationHours })}</p>}
+        </fieldset>
+
+        <div className="grid grid-cols-2 gap-2">
+          <label className="block">
+            <span className={LABEL}>{t('event_field_level')}</span>
+            <select className={FIELD} value={level} onChange={(e) => setLevel(e.target.value)}>
+              {FLY.eventLevels.map((id) => <option key={id} value={id}>{t(`event_level_${id}`)}</option>)}
             </select>
-          </div>
+          </label>
+          <label className="block">
+            <span className={LABEL}>{t('event_field_capacity')}</span>
+            <input type="number" inputMode="numeric" min={FLY.eventCapacity.min} max={FLY.eventCapacity.max} className={FIELD}
+              placeholder={t('event_capacity_none')} value={capacity} onChange={(e) => setCapacity(e.target.value)} />
+          </label>
         </div>
-        {startsAt !== '' && !startInFuture && (
-          <p role="alert" className="text-xs text-red-400">{t('event_start_in_past')}</p>
-        )}
+        {!cap.ok && <p role="alert" className="text-xs text-red-400">{t('event_err_capacity', { min: FLY.eventCapacity.min, max: FLY.eventCapacity.max })}</p>}
 
         <div>
           <label htmlFor="event-description" className={LABEL}>{t('event_field_description')}</label>
-          <textarea
-            id="event-description"
-            className={`${FIELD} min-h-[96px] resize-y`}
-            value={description}
-            maxLength={DESCRIPTION_MAX}
-            onChange={(e) => setDescription(e.target.value)}
-          />
+          <textarea id="event-description" className={`${FIELD} min-h-[90px]`} maxLength={DESCRIPTION_MAX} value={description}
+            onChange={(e) => setDescription(e.target.value)} />
         </div>
 
+        <SafetyNotice spot={spot} />
         <p className="text-xs text-ink-3">{t('event_fixed_notice')}</p>
 
-        <div className="flex justify-end gap-2 pt-2">
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={busy}
-            className="h-10 rounded-[10px] border border-white/[0.08] px-4 text-sm font-bold text-ink-2 hover:bg-white/5 disabled:opacity-50"
-          >
-            {t('action_cancel')}
-          </button>
-          <button
-            type="submit"
-            disabled={!canSubmit}
-            className="h-10 rounded-[10px] bg-accent-fill px-4 text-sm font-bold text-white hover:bg-accent-fill-hover disabled:opacity-50"
-          >
+        <div className="flex justify-end gap-2">
+          <button type="button" onClick={onClose} disabled={busy} className="h-10 rounded-[10px] border border-white/[0.12] px-4 text-sm font-bold text-ink hover:bg-white/5">{t('action_cancel')}</button>
+          <button type="submit" disabled={!canSubmit} className="h-10 rounded-[10px] bg-accent-fill px-5 text-sm font-bold text-white hover:bg-accent-fill-hover disabled:opacity-60">
             {busy ? t('state_loading') : t('event_create_submit')}
           </button>
         </div>

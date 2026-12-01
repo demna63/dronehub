@@ -15,6 +15,7 @@ import EditProfileModal from './EditProfileModal';
 import Modal from './Modal';
 import { useLanguage } from '../contexts/useLanguage';
 import ReportButton from './moderation/ReportButton';
+import PhoneVerificationCard from './profile/PhoneVerificationCard';
 import { shouldOpenProfileEditor } from '../utils/profileSettings';
 import { DRONE_STATUS_KEY } from '../constants/profile';
 
@@ -240,6 +241,10 @@ const ProfilePage: React.FC<ProfilePageProps> = ({
             targetType="user"
             targetId={profileUser.id}
             onLoginClick={onLoginClick ?? (() => {})}
+          />
+        ) : (profileUser.trustLevel ?? 0) < 1 ? (
+          <PhoneVerificationCard
+            onVerified={(trustLevel) => setProfileUser((u) => (u ? { ...u, trustLevel, phoneVerified: true } : u))}
           />
         ) : undefined}
       />

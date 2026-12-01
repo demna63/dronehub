@@ -1,23 +1,24 @@
-import type { SpotType } from '../types';
+import { REPUTATION } from '../config/reputation';
 
 /**
- * Pin colours are data colours. The rest of the map stays on the one accent.
- * `freestyle` is what the form already saved; `racing` and `open` were on the
- * type and missing from the filter, so those pins had no chip and no colour.
+ * Pin colours are data colours, one per spot type (functions/config/reputation.json
+ * `fly.spotTypes`). The rest of the map stays on the one accent.
  */
-export const SPOT_TYPES: readonly {
-  id: SpotType;
-  labelKey: string;
-  shortKey: string;
-  color: string;
-}[] = [
-  { id: 'bando', labelKey: 'spot_type_bando', shortKey: 'spot_type_bando_short', color: '#fb7185' },
-  { id: 'cinematic', labelKey: 'spot_type_cinematic', shortKey: 'spot_type_cinematic_short', color: '#34d399' },
-  { id: 'freestyle', labelKey: 'spot_type_freestyle', shortKey: 'spot_type_freestyle_short', color: '#fbbf24' },
-  { id: 'racing', labelKey: 'spot_type_racing', shortKey: 'spot_type_racing_short', color: '#60a5fa' },
-  { id: 'open', labelKey: 'spot_type_open', shortKey: 'spot_type_open_short', color: '#c4b5fd' },
-];
+const TYPE_COLORS: Record<string, string> = {
+  field: '#34d399',
+  bando: '#fb7185',
+  mountain: '#a78bfa',
+  urban: '#fbbf24',
+  water: '#60a5fa',
+  track: '#f472b6',
+  other: '#94a3b8',
+};
+
+export const SPOT_TYPES: readonly { id: string; labelKey: string; color: string }[] =
+  REPUTATION.fly.spotTypes.map((id) => ({ id, labelKey: `spot_type_${id}`, color: TYPE_COLORS[id] ?? TYPE_COLORS.other }));
 
 export const spotTypeOf = (id: string) => SPOT_TYPES.find((type) => type.id === id);
 
-export const isSpotType = (id: string): id is SpotType => SPOT_TYPES.some((type) => type.id === id);
+/** Owner permission matters before anyone flies here. */
+export const needsPermissionWarning = (spot: { type: string; permission: string }): boolean =>
+  spot.type === 'bando' || spot.permission === 'ask-owner' || spot.permission === 'private';

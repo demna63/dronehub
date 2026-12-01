@@ -4,7 +4,8 @@ import { useLanguage } from '../../contexts/useLanguage';
 import { useToast } from '../../contexts/useToast';
 import { useIsModerator } from '../../hooks/useIsModerator';
 import { closeReport, listOpenReports, moderateUser, type ModerationAction, type Report } from '../../services/moderationService';
-import type { User } from '../../types';
+import { listPendingSpots, moderateSpot } from '../../services/spotsService';
+import type { FlySpot, User } from '../../types';
 import NotFound from '../NotFound';
 
 interface ModerationPageProps {
@@ -34,9 +35,14 @@ const ModerationPage: React.FC<ModerationPageProps> = ({ currentUser, authPendin
   const [targetUid, setTargetUid] = useState('');
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
+  const [pendingSpots, setPendingSpots] = useState<FlySpot[] | null>(null);
+  const [confirmReject, setConfirmReject] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    try { setReports(await listOpenReports()); } catch { setReports([]); showToast(t('moderation_load_failed'), 'error'); }
+    const [r, s] = await Promise.allSettled([listOpenReports(), listPendingSpots()]);
+    setReports(r.status === 'fulfilled' ? r.value : []);
+    setPendingSpots(s.status === 'fulfilled' ? s.value : []);
+    if (r.status === 'rejected' || s.status === 'rejected') showToast(t('moderation_load_failed'), 'error');
   }, [showToast, t]);
 
   useEffect(() => { if (isModerator) void load(); }, [isModerator, load]);
@@ -64,6 +70,20 @@ const ModerationPage: React.FC<ModerationPageProps> = ({ currentUser, authPendin
     finally { setBusy(false); }
   };
 
+  const decideSpot = async (spot: FlySpot, decision: 'approved' | 'rejected') => {
+    setBusy(true);
+    try {
+      await moderateSpot(spot.id, currentUser.id, decision);
+      setPendingSpots((list) => (list ?? []).filter((s) => s.id !== spot.id));
+      setConfirmReject(null);
+      showToast(t('moderation_done'), 'success');
+    } catch {
+      showToast(t('moderation_failed'), 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <div className="space-y-6 pb-16">
       <h1 className="text-2xl font-extrabold text-ink">{t('moderation_title')}</h1>
@@ -89,6 +109,37 @@ const ModerationPage: React.FC<ModerationPageProps> = ({ currentUser, authPendin
           <button type="button" className={OUTLINE} disabled={busy || !targetUid.trim()} onClick={() => { void act('grantTrust3'); }}>{t('moderation_grant_trust3')}</button>
           <button type="button" className={OUTLINE} disabled={busy || !targetUid.trim()} onClick={() => { void act('revokeTrust3'); }}>{t('moderation_revoke_trust3')}</button>
         </div>
+      </section>
+
+      <section aria-labelledby="mod-spots">
+        <h2 id="mod-spots" className="text-base font-extrabold text-ink">{t('moderation_pending_spots', { count: pendingSpots?.length ?? 0 })}</h2>
+        {pendingSpots !== null && pendingSpots.length === 0 && <p className="mt-2 text-sm text-ink-3">{t('moderation_no_pending_spots')}</p>}
+        <ul className="mt-3 space-y-2">
+          {(pendingSpots ?? []).map((spot) => (
+            <li key={spot.id} className="rounded-xl border border-line bg-surface p-4 text-sm">
+              <p className="font-bold text-ink">
+                <Link to={`/spots/${spot.id}`} className="text-accent hover:underline">{spot.name}</Link>
+                {' · '}{t(`spot_type_${spot.type}`)}{' · '}{t(`spot_permission_${spot.permission}`)}
+              </p>
+              <p className="mt-1 font-mono text-xs text-ink-3">
+                {spot.lat.toFixed(5)}, {spot.lng.toFixed(5)} ·{' '}
+                <Link to={`/u/${spot.authorId}`} className="hover:underline">{spot.authorId}</Link>
+              </p>
+              {spot.description && <p className="mt-1 whitespace-pre-wrap text-ink-2">{spot.description}</p>}
+              <div className="mt-2 flex flex-wrap gap-2">
+                <button type="button" className={OUTLINE} disabled={busy} onClick={() => { void decideSpot(spot, 'approved'); }}>{t('moderation_approve')}</button>
+                {confirmReject === spot.id ? (
+                  <>
+                    <button type="button" className={`${BUTTON} bg-red-600 text-white hover:bg-red-500`} disabled={busy} onClick={() => { void decideSpot(spot, 'rejected'); }}>{t('moderation_reject_confirm')}</button>
+                    <button type="button" className={OUTLINE} disabled={busy} onClick={() => setConfirmReject(null)}>{t('action_cancel')}</button>
+                  </>
+                ) : (
+                  <button type="button" className={OUTLINE} disabled={busy} onClick={() => setConfirmReject(spot.id)}>{t('moderation_reject')}</button>
+                )}
+              </div>
+            </li>
+          ))}
+        </ul>
       </section>
 
       <section aria-labelledby="mod-reports">

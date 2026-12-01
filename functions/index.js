@@ -11,6 +11,10 @@ const fly = require('./reputation/fly');
 const trade = require('./reputation/trade');
 const moderation = require('./reputation/moderation');
 const recent = require('./reputation/recent');
+const phone = require('./reputation/phone');
+const rsvp = require('./fly/rsvp');
+const spotGeo = require('./fly/spotGeo');
+const { getAuth } = require('firebase-admin/auth');
 const { onSchedule } = require('firebase-functions/v2/scheduler');
 const { TELEMETRY, clampRating, applyRating } = require('./rating');
 
@@ -292,6 +296,16 @@ exports.checkInToEvent = onCall({ region: 'us-central1', cors: true }, (request)
 });
 
 /** The organiser confirms that a pilot attended. */
+// RSVP with capacity and waitlist (functions/fly/rsvp.js). The client never
+// writes rsvps/*: the transaction is what keeps `going` ≤ capacity.
+exports.rsvpToEvent = onCall({ region: 'us-central1', cors: true }, (request) => {
+  const uid = request.auth && request.auth.uid;
+  if (!uid) throw new HttpsError('unauthenticated', 'Sign in to RSVP.');
+  const { eventId, going } = request.data || {};
+  if (typeof going !== 'boolean') throw new HttpsError('invalid-argument', 'going must be a boolean.');
+  return rsvp.setRsvp(db, { eventId: assertEventId(eventId), uid, going });
+});
+
 exports.confirmAttendance = onCall({ region: 'us-central1', cors: true }, (request) => {
   const uid = request.auth && request.auth.uid;
   if (!uid) throw new HttpsError('unauthenticated', 'Sign in to confirm attendance.');
@@ -301,6 +315,29 @@ exports.confirmAttendance = onCall({ region: 'us-central1', cors: true }, (reque
   }
   return fly.checkIn(db, { eventId: assertEventId(eventId), attendeeUid, callerUid: uid, method: 'host' });
 });
+
+// Server-owned geohash for viewport queries (functions/fly/spotGeo.js).
+exports.onSpotWritten = onDocumentWritten({ document: 'spots/{spotId}', region: FIRESTORE_REGION }, (event) =>
+  spotGeo.syncSpotGeohash(db, event.params.spotId, event.data && event.data.after.exists ? event.data.after.data() : undefined),
+);
+
+// Close a flight. The host may do it once it has started; the hourly job closes
+// the rest after the check-in window. Either way `eventsHosted` moves only for a
+// completed flight with enough verified check-ins (functions/reputation/fly.js).
+exports.completeEvent = onCall({ region: 'us-central1', cors: true }, (request) => {
+  const uid = request.auth && request.auth.uid;
+  if (!uid) throw new HttpsError('unauthenticated', 'Sign in.');
+  const { eventId } = request.data || {};
+  return fly.completeEvent(db, { eventId: assertEventId(eventId), callerUid: uid });
+});
+
+exports.completeFinishedEvents = onSchedule(
+  { schedule: 'every 60 minutes', timeZone: 'Asia/Tbilisi', region: FIRESTORE_REGION, timeoutSeconds: 300 },
+  async () => {
+    const result = await fly.completeFinishedEvents(db);
+    console.log('completeFinishedEvents', result);
+  },
+);
 
 // =============================================================================
 // REPUTATION — TRADE (functions/reputation/trade.js)
@@ -314,6 +351,15 @@ exports.onDealWritten = onDocumentWritten({ document: 'deals/{dealId}', region: 
 
 exports.onReviewCreated = onDocumentCreated({ document: 'reviews/{reviewId}', region: FIRESTORE_REGION }, (event) =>
   trade.countReview(db, event.params.reviewId));
+
+// =============================================================================
+// TRUST LEVEL 1 — verified phone (functions/reputation/phone.js)
+// =============================================================================
+exports.confirmPhoneVerification = onCall({ region: 'us-central1', cors: true }, (request) => {
+  const uid = request.auth && request.auth.uid;
+  if (!uid) throw new HttpsError('unauthenticated', 'Sign in.');
+  return phone.confirmPhoneVerification(db, getAuth(), uid);
+});
 
 // =============================================================================
 // MODERATION (functions/reputation/moderation.js)

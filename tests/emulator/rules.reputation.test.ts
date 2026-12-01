@@ -1,6 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
 import { assertFails, assertSucceeds, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
-import { Timestamp } from 'firebase/firestore';
 import { createRulesEnv, seed } from './rulesEnv';
 
 let env: RulesTestEnvironment;
@@ -23,13 +22,6 @@ const listing = (authorId: string) => ({
   telemetryScore: 50, telemetry: { utility: 0, skill: 0, vision: 0, count: 0 },
 });
 
-const inAnHour = () => Timestamp.fromMillis(Date.now() + 3_600_000);
-
-const event = (hostUid: string, extra: Record<string, unknown> = {}) => ({
-  hostUid, title: 'Sunday bando', description: '', spotId: 'spot1',
-  startsAt: inAnHour(), durationMin: 120, status: 'scheduled', ...extra,
-});
-
 // =============================================================================
 describe('users: server-owned reputation fields', () => {
   beforeEach(async () => { await seed(env, { 'users/alice': profile('alice') }); });
@@ -40,6 +32,7 @@ describe('users: server-owned reputation fields', () => {
     ['trustLevel', 3],
     ['restricted', false],
     ['restrictedReason', ''],
+    ['phoneVerified', true],
   ])('the owner cannot write %s', async (field, value) => {
     const db = as('alice');
     const write = field === 'stats.learn (dotted)'
@@ -113,7 +106,6 @@ describe('restricted accounts', () => {
     await seed(env, {
       'users/bad': profile('bad', { restricted: true, restrictedReason: 'scam reports' }),
       'users/good': profile('good'),
-      'spots/spot1': { name: 'Bando', lat: 41.7, lng: 44.8, authorId: 'good' },
     });
   });
 
@@ -130,11 +122,6 @@ describe('restricted accounts', () => {
     await assertSucceeds(as('bad').collection('posts').add({ ...listing('bad'), category: 'fpv' }));
   });
 
-  it('cannot create an event', async () => {
-    await assertFails(as('bad').collection('events').add(event('bad')));
-    await assertSucceeds(as('good').collection('events').add(event('good')));
-  });
-
   it('cannot write a review', async () => {
     await seed(env, {
       'deals/d1': {
@@ -145,45 +132,6 @@ describe('restricted accounts', () => {
     await assertFails(as('bad').doc('reviews/d1_bad').set({
       dealId: 'd1', authorUid: 'bad', subjectUid: 'good', rating: 1, body: '',
     }));
-  });
-});
-
-// =============================================================================
-describe('events and RSVPs', () => {
-  beforeEach(async () => {
-    await seed(env, {
-      'users/host': profile('host'),
-      'spots/spot1': { name: 'Bando', lat: 41.7, lng: 44.8, authorId: 'host' },
-      'events/e1': event('host'),
-    });
-  });
-
-  it('refuses an event for another host, a past time or a missing spot', async () => {
-    await assertFails(as('pilot').collection('events').add(event('host')));
-    await assertFails(as('host').collection('events').add(event('host', { startsAt: Timestamp.fromMillis(Date.now() - 60_000) })));
-    await assertFails(as('host').collection('events').add(event('host', { spotId: 'nope' })));
-  });
-
-  it('the host cannot move the time or place after creation', async () => {
-    await assertFails(as('host').doc('events/e1').update({ startsAt: inAnHour() }));
-    await assertFails(as('host').doc('events/e1').update({ spotId: 'spot2' }));
-    await assertSucceeds(as('host').doc('events/e1').update({ status: 'cancelled' }));
-  });
-
-  it('a pilot RSVPs for themselves only', async () => {
-    await assertSucceeds(as('pilot').doc('events/e1/rsvps/pilot').set({ status: 'going' }));
-    await assertFails(as('pilot').doc('events/e1/rsvps/other').set({ status: 'going' }));
-  });
-
-  it.each([
-    ['checkedIn', { checkedIn: true }],
-    ['confirmedBy', { confirmedBy: 'host' }],
-    ['counted', { counted: true }],
-  ])('nobody writes %s from the client — not even the host', async (_label, patch) => {
-    await assertFails(as('pilot').doc('events/e1/rsvps/pilot').set({ status: 'going', ...patch }));
-    await seed(env, { 'events/e1/rsvps/pilot': { status: 'going' } });
-    await assertFails(as('pilot').doc('events/e1/rsvps/pilot').update(patch));
-    await assertFails(as('host').doc('events/e1/rsvps/pilot').update(patch));
   });
 });
 

@@ -10,7 +10,7 @@
     "deploy": "npm run build && firebase deploy",
     "lint": "node ./node_modules/eslint/bin/eslint.js . --ext ts,tsx,js --report-unused-disable-directives --max-warnings 0",
     "test": "vitest run",
-    "test:emulator": "firebase emulators:exec --only firestore --project demo-dronehub \"vitest run --config vitest.emulator.config.ts\"",
+    "test:emulator": "firebase emulators:exec --only firestore,auth --project demo-dronehub \"vitest run --config vitest.emulator.config.ts\"",
     "preview": "vite preview",
     "deploy:hosting": "node scripts/deploy-hosting.mjs",
     "backup": "node scripts/backup-firestore.mjs && node scripts/backup-storage.mjs",
@@ -19,11 +19,13 @@
     "lint:strict": "node ./node_modules/eslint/bin/eslint.js . --ext ts,tsx,js --report-unused-disable-directives --max-warnings 0"
   },
   "dependencies": {
+    "@googlemaps/markerclusterer": "^2.6.2",
     "@vis.gl/react-google-maps": "^1.10.0",
     "date-fns": "^4.1.0",
     "firebase": "^13.0.0",
     "framer-motion": "^11.18.2",
     "fuse.js": "^7.1.0",
+    "geofire-common": "^6.0.0",
     "lucide-react": "^0.344.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",

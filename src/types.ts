@@ -50,6 +50,8 @@ export interface User {
   stats?: ReputationStats;
   /** Server-only. 0 new · 1 phone-verified (not yet offered) · 2 verified check-ins · 3 moderator. */
   trustLevel?: number;
+  /** Server-written by confirmPhoneVerification; the number itself stays in Firebase Auth. */
+  phoneVerified?: boolean;
   /** Server-only. Public neutral flag; the reason is moderator-only. */
   restricted?: boolean;
 }
@@ -404,50 +406,49 @@ export type DroneBuildDraft = Omit<DroneBuild, 'id' | 'userId' | 'createdAt'>;
 // 10. რუკის ლოკაციები (Map spots)
 // =====================
 
-/** Spot categories the map knows how to colour; anything else falls back to the default pin. */
-export type SpotType = 'bando' | 'cinematic' | 'freestyle' | 'racing' | 'open';
-
-/** Absent on older documents, which stay flyable. */
-export type SpotStatus = 'open' | 'closed';
-
-/** A flying location pinned on the community map. */
-export interface Spot {
+/**
+ * A FLY spot (spots/{id}). Enums come from functions/config/reputation.json
+ * `fly`; firestore.rules enforces them. `geohash` is written by onSpotWritten.
+ */
+export interface FlySpot {
   id: string;
   name: string;
-  /** Primary type. The first of `types` when a pin fits more than one. */
-  type: SpotType | string;
-  /** Every type that fits this pin. Absent on spots saved before multi-type. */
-  types?: SpotType[];
-  /** Current field name. */
   description?: string;
-  /** Legacy field name kept for documents written before the rename. */
-  desc?: string;
+  /** Free-text extra warnings; structured ones are in `hazards`. */
   warnings?: string;
-  /** Public download URL. Empty or absent means no photo. */
-  image?: string;
-  status?: SpotStatus;
-  parking?: boolean;
-  power?: boolean;
-  /** Display name of the submitter. */
-  author?: string;
-  /** Firestore uid of the submitter; the security rules pin this to the caller. */
-  authorId?: string;
   lat: number;
   lng: number;
+  geohash?: string;
+  type: string;
+  disciplines?: string[];
+  hazards?: string[];
+  permission: string;
+  /** Can pilots currently get in. */
+  access: 'open' | 'closed';
+  visibility: 'public' | 'members';
+  moderationStatus: 'pending' | 'approved' | 'rejected';
+  photos?: string[];
+  parking?: boolean;
+  power?: boolean;
+  authorId: string;
   createdAt?: TimestampLike;
+  updatedAt?: TimestampLike;
 }
 
-/** The user-supplied half of a new spot; ownership and timestamp are set server-side. */
-export type SpotDraft = Pick<
-  Spot,
-  'name' | 'type' | 'types' | 'description' | 'warnings' | 'author' | 'lat' | 'lng' | 'image' | 'status' | 'parking' | 'power'
+/** What a pilot fills in; ownership, moderation status and timestamps are set by the service. */
+export type FlySpotDraft = Pick<
+  FlySpot,
+  'name' | 'description' | 'warnings' | 'lat' | 'lng' | 'type' | 'disciplines' | 'hazards'
+  | 'permission' | 'access' | 'visibility' | 'photos' | 'parking' | 'power'
 >;
 
-/** What the owner may change. `authorId` stays put; the rules reject anything else. */
-export type SpotUpdate = Pick<
-  Spot,
-  'name' | 'type' | 'types' | 'description' | 'warnings' | 'lat' | 'lng' | 'image' | 'status' | 'parking' | 'power'
->;
+export interface SpotNote {
+  id: string;
+  authorId: string;
+  text: string;
+  createdAt?: TimestampLike;
+  updatedAt?: TimestampLike;
+}
 
 // =====================
 // 11. ამინდი (Flight weather)
@@ -476,20 +477,29 @@ export interface FlightWeather {
 // =====================
 // 12. ჯგუფური ფრენები (FLY — events)
 // =====================
-export type EventStatus = 'scheduled' | 'cancelled';
-export type RsvpStatus = 'going' | 'maybe' | 'declined';
+export type EventStatus = 'scheduled' | 'cancelled' | 'completed';
+export type RsvpStatus = 'going' | 'waitlist' | 'cancelled';
 
 export interface FlightEvent {
   id: string;
   hostUid: string;
+  /** Up to fly.eventMaxCoHosts; they confirm attendance alongside the host. */
+  coHostUids?: string[];
   title: string;
   description?: string;
   spotId: string;
   startsAt: TimestampLike;
-  durationMin: number;
+  endsAt: TimestampLike;
+  level: string;
+  /** Absent = no limit. */
+  capacity?: number;
   status: EventStatus;
   createdAt?: TimestampLike;
-  /** Server-set once someone else's attendance is verified. */
+  /** Server-owned counters (rsvpToEvent / check-ins). */
+  goingCount?: number;
+  waitlistCount?: number;
+  checkInCount?: number;
+  /** Server-set once the completed flight counted toward the host's eventsHosted. */
   hostCounted?: boolean;
 }
 
@@ -497,6 +507,7 @@ export interface EventRsvp {
   /** The pilot's uid (the document id). */
   uid: string;
   status: RsvpStatus;
+  waitlistedAt?: TimestampLike;
   /** Server-only: set by the checkInToEvent / confirmAttendance callables. */
   checkedIn?: boolean;
   checkInMethod?: 'geo' | 'host';

@@ -1,0 +1,32 @@
+# Backlog — FLY (spots + group flights)
+
+Out of scope for the first FLY release. Each item notes what it would build on.
+
+## Push notifications
+Waitlist promotion, flight cancelled, flight starting in 2 h. Needs FCM tokens per
+device and a consent flow; `rsvpToEvent` already returns `promotedUid` to hook into.
+
+## Weather API for planned flights
+Spot pages show current conditions (`usePointWeather`); a forecast for the event's
+start time (wind / gusts / rain at `startsAt`) would go on the event page.
+
+## Recurring events
+"Every Sunday 10:00" series. Model as a template that materialises one `events/*`
+document per occurrence (each with its own RSVPs, capacity and completion), not
+one document with a rule — check-ins and `eventsHosted` are per occurrence.
+
+## Event chat
+Per-event thread for "running late / gate is locked". Would reuse the chat
+infrastructure; visibility = signed-in members, like the RSVP list.
+
+## Official airspace layer
+Restricted / controlled zones drawn on the map from an official GCAA source. Until
+then every spot and event shows the neutral airspace notice and links
+(`src/config/airspaceLinks.ts`); DroneHub never states a place is cleared to fly.
+
+## Smaller follow-ups
+- Free Sky and DroneHubGCS addresses in `src/config/airspaceLinks.ts` (empty
+  entries are not rendered).
+- Moderator view of rejected spots, and a reason sent back to the author.
+- Event edit of capacity once nobody is on the waitlist (needs a callable that
+  re-checks capacity in the same transaction as the RSVPs).

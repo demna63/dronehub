@@ -11,6 +11,9 @@ interface CheckInInput {
 }
 interface FlyModule {
   checkIn: (db: unknown, input: CheckInInput) => Promise<{ status: string; checkIns: number; trustLevel: number }>;
+  completeEvent: (db: unknown, input: { eventId: string; callerUid: string | null; nowMs?: number }) =>
+    Promise<{ status: string; hostCounted: boolean }>;
+  completeFinishedEvents: (db: unknown, nowMs?: number) => Promise<{ completed: number; failed: number }>;
   distanceMeters: (a: { lat: number; lng: number }, b: { lat: number; lng: number }) => number;
 }
 
@@ -30,7 +33,7 @@ const profile = (uid: string, extra: Record<string, unknown> = {}) => ({
 const makeEvent = (id: string, extra: Record<string, unknown> = {}) =>
   adminDb.doc(`events/${id}`).set({
     hostUid: 'host', title: id, spotId: 'spot1', startsAt: Timestamp.fromMillis(START),
-    durationMin: 120, status: 'scheduled', ...extra,
+    endsAt: Timestamp.fromMillis(START + 2 * HOUR), level: 'all', status: 'scheduled', ...extra,
   });
 
 const geo = (eventId: string, uid: string, extra: Partial<CheckInInput> = {}) =>
@@ -66,14 +69,14 @@ describe('geo check-in', () => {
   });
 
   it('accepts the edges of the window and the radius', async () => {
-    expect((await geo('e1', 'pilot', { nowMs: START + 2 * HOUR })).status).toBe('counted');
+    expect((await geo('e1', 'pilot', { nowMs: START + 4 * HOUR })).status).toBe('counted');
     await makeEvent('e2');
     // ~450 m north of the spot
     expect((await geo('e2', 'pilot', { position: { lat: SPOT.lat + 0.00405, lng: SPOT.lng } })).status).toBe('counted');
   });
 
   it.each([
-    ['2 h 1 min after the start', { nowMs: START + 2 * HOUR + 60_000 }, 'outside-window'],
+    ['2 h 1 min after the end', { nowMs: START + 4 * HOUR + 60_000 }, 'outside-window'],
     ['2 h 1 min before the start', { nowMs: START - 2 * HOUR - 60_000 }, 'outside-window'],
     ['~600 m from the spot', { position: { lat: SPOT.lat + 0.0054, lng: SPOT.lng } }, 'too-far'],
     ['with no position', { position: undefined }, 'bad-position'],
@@ -132,12 +135,94 @@ describe('idempotency', () => {
 });
 
 describe('events hosted', () => {
-  it("counts once per event, on the first other pilot's verified check-in", async () => {
-    await adminDb.doc('users/pilot2').set(profile('pilot2'));
-    expect((await userStats('host')).fly?.eventsHosted ?? 0).toBe(0);
+  const hosted = async () => (await userStats('host')).fly?.eventsHosted ?? 0;
+  const complete = (nowMs = START + HOUR, callerUid: string | null = 'host') =>
+    fly.completeEvent(adminDb, { eventId: 'e1', callerUid, nowMs });
+
+  beforeEach(async () => {
+    await Promise.all(['pilot2', 'pilot3'].map((uid) => adminDb.doc(`users/${uid}`).set(profile(uid))));
+  });
+
+  it('check-ins alone never count a flight that is not completed', async () => {
     await geo('e1', 'pilot');
     await geo('e1', 'pilot2');
-    expect((await userStats('host')).fly.eventsHosted).toBe(1);
+    expect(await hosted()).toBe(0);
+  });
+
+  it('completed with two verified check-ins (host excluded) counts once', async () => {
+    await geo('e1', 'pilot');
+    await geo('e1', 'pilot2');
+    expect((await complete()).hostCounted).toBe(true);
+    expect(await hosted()).toBe(1);
+    expect((await adminDb.doc('reputationLedger/hosted_e1').get()).exists).toBe(true);
+  });
+
+  it('completed with one check-in does not count', async () => {
+    await geo('e1', 'pilot');
+    expect((await complete()).hostCounted).toBe(false);
+    expect(await hosted()).toBe(0);
+  });
+
+  it('a second check-in after completion makes it count, once', async () => {
+    await geo('e1', 'pilot');
+    await complete();
+    await geo('e1', 'pilot2', { nowMs: START + 3 * HOUR });
+    await geo('e1', 'pilot3', { nowMs: START + 3 * HOUR });
+    expect(await hosted()).toBe(1);
+  });
+
+  it('double delivery: completing twice, and the scheduler racing the host, count once', async () => {
+    await geo('e1', 'pilot');
+    await geo('e1', 'pilot2');
+    const late = START + 5 * HOUR;
+    await Promise.all([complete(late), complete(late), complete(late, null), fly.completeFinishedEvents(adminDb, late)]);
+    expect((await complete(late)).status).toBe('already-completed');
+    expect(await hosted()).toBe(1);
+  });
+
+  it("a co-host confirms attendance; the co-host's own check-in counts toward the two", async () => {
+    await adminDb.doc('events/e1').update({ coHostUids: ['pilot3'] });
+    const confirm = (attendee: string, caller: string) =>
+      fly.checkIn(adminDb, { eventId: 'e1', attendeeUid: attendee, callerUid: caller, method: 'host', nowMs: START });
+    expect((await confirm('pilot', 'pilot3')).status).toBe('counted');
+    expect(await reasonOf(confirm('pilot3', 'pilot3'))).toBe('not-host');
+    expect((await confirm('pilot3', 'host')).status).toBe('counted');
+    await complete();
+    expect(await hosted()).toBe(1);
+  });
+
+  it('only the host completes; not before the start; never a cancelled flight', async () => {
+    expect(await reasonOf(complete(START + HOUR, 'pilot'))).toBe('not-host');
+    expect(await reasonOf(complete(START - 1))).toBe('not-started');
+    await adminDb.doc('events/e1').update({ status: 'cancelled' });
+    expect(await reasonOf(complete())).toBe('event-cancelled');
+  });
+
+  it('the scheduler waits for the check-in window to close', async () => {
+    expect(await reasonOf(complete(START + 3 * HOUR, null))).toBe('window-open');
+    expect(await fly.completeFinishedEvents(adminDb, START + 3 * HOUR)).toEqual({ completed: 0, failed: 0 });
+    expect(await fly.completeFinishedEvents(adminDb, START + 5 * HOUR)).toEqual({ completed: 1, failed: 0 });
+    expect((await adminDb.doc('events/e1').get()).get('status')).toBe('completed');
+  });
+});
+
+describe('check-in moves the RSVP counters', () => {
+  it('a walk-in and a waitlisted pilot become going', async () => {
+    await adminDb.doc('users/pilot2').set(profile('pilot2'));
+    await adminDb.doc('events/e1').update({ capacity: 2, goingCount: 2, waitlistCount: 1 });
+    await adminDb.doc('events/e1/rsvps/pilot2').set({ status: 'waitlist' });
+    await geo('e1', 'pilot');
+    await geo('e1', 'pilot2');
+    const event = (await adminDb.doc('events/e1').get()).data();
+    expect(event).toMatchObject({ goingCount: 4, waitlistCount: 0, checkInCount: 2 });
+    expect((await adminDb.doc('events/e1/rsvps/pilot2').get()).get('status')).toBe('going');
+  });
+
+  it('never stores the reported coordinates', async () => {
+    await geo('e1', 'pilot');
+    const doc = JSON.stringify((await adminDb.doc('events/e1/rsvps/pilot').get()).data());
+    expect(doc).not.toContain(String(SPOT.lat));
+    expect(doc).not.toContain('position');
   });
 });
 
