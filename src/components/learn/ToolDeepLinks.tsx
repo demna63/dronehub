@@ -2,12 +2,12 @@ import React from 'react';
 import { ExternalLink } from 'lucide-react';
 import { useLanguage } from '../../contexts/useLanguage';
 import { FEATURE_FLAGS } from '../../config/featureFlags';
-import { buildSpecDeepLink, type BuildSpecV1 } from '../../contracts/buildSpec';
-import { pidDeepLink } from './toolLinks';
+import { type BuildSpecV1 } from '../../contracts/buildSpec';
+import { toolDeepLink } from './toolLinks';
 
 interface ToolDeepLinksProps {
   spec: BuildSpecV1;
-  /** The build's id: the PID calculator offers "Back to build" to this page. */
+  /** The build's id: both tools offer "Back to build" to this page. */
   buildId?: string;
   /** Overridable for tests; production reads src/config/featureFlags.ts. */
   flags?: { pid: boolean; vtx: boolean };
@@ -25,12 +25,12 @@ const ToolDeepLinks: React.FC<ToolDeepLinksProps> = ({ spec, buildId, flags }) =
   return (
     <div className="flex flex-wrap gap-2">
       {on.pid && (
-        <a href={pidDeepLink(spec, buildId)} target="_blank" rel="noopener noreferrer" className={btn}>
+        <a href={toolDeepLink('pid', spec, buildId)} target="_blank" rel="noopener noreferrer" className={btn}>
           {t('build_open_pid')} <ExternalLink size={14} aria-hidden="true" />
         </a>
       )}
       {on.vtx && (
-        <a href={buildSpecDeepLink('vtx', spec)} target="_blank" rel="noopener noreferrer" className={btn}>
+        <a href={toolDeepLink('vtx', spec, buildId)} target="_blank" rel="noopener noreferrer" className={btn}>
           {t('build_open_vtx')} <ExternalLink size={14} aria-hidden="true" />
         </a>
       )}

@@ -61,14 +61,16 @@ describe('ToolDeepLinks', () => {
     expect(screen.getByRole('link', { name: /VTX generator/ }).getAttribute('href')).toMatch(/^https:\/\/vtx-dronehub\.web\.app\/#build=/);
   });
 
-  it('adds &return= to the build page for the PID calculator only', () => {
+  it('adds &return= to the build page for both tools', () => {
     wrap(<ToolDeepLinks spec={spec} buildId="b 1" flags={{ pid: true, vtx: true }} />);
     const pid = screen.getByRole('link', { name: /PID calculator/ }).getAttribute('href')!;
     expect(pid).toMatch(/^https:\/\/pid-dronehub\.ge\/#build=[A-Za-z0-9_-]+&return=/);
     const ret = decodeURIComponent(/&return=([^&]*)$/.exec(pid)![1]);
     expect(ret).toBe('https://dronehub.ge/builds/b%201');
     expect(new URL(ret).origin).toBe('https://dronehub.ge');
-    expect(screen.getByRole('link', { name: /VTX generator/ }).getAttribute('href')).not.toContain('return=');
+    const vtx = screen.getByRole('link', { name: /VTX generator/ }).getAttribute('href')!;
+    expect(vtx).toMatch(/^https:\/\/vtx-dronehub\.web\.app\/#build=[A-Za-z0-9_-]+&return=/);
+    expect(decodeURIComponent(/&return=([^&]*)$/.exec(vtx)![1])).toBe('https://dronehub.ge/builds/b%201');
   });
 
   it('ships PID on, VTX off', async () => {
