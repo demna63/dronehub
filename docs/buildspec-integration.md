@@ -11,7 +11,7 @@ add. It is a separate task — nothing here changes those repos.
 |---|---|---|
 | Firebase project | `dronehub-pid-calc` (separate) | `vtx-dronehub` (separate) |
 | Reads URL params | `?tune=<base64 JSON>` — its own share format: `prop, weight, style, batt, quality, payload, pwm, master, d, ff, i`; asks before applying | nothing |
-| Reads `#build=` | yes (`src/features/buildSpecImport.ts`, live 2026-12-01; button on) | yes, in code (`src/features/buildSpecImport.ts`), not yet deployed |
+| Reads `#build=` | yes (`src/features/buildSpecImport.ts`, live 2026-12-01; button on) | yes (`src/features/buildSpecImport.ts`, live 2026-12-06; button on) |
 
 Until a tool reads `#build=`, its button on dronehub.ge stays off:
 `src/config/featureFlags.ts` → `buildSpecDeepLinkPid`, `buildSpecDeepLinkVtx`.
