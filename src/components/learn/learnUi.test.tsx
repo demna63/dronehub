@@ -73,9 +73,9 @@ describe('ToolDeepLinks', () => {
     expect(decodeURIComponent(/&return=([^&]*)$/.exec(vtx)![1])).toBe('https://dronehub.ge/builds/b%201');
   });
 
-  it('ships PID on, VTX off', async () => {
+  it('ships both tool links on', async () => {
     const { FEATURE_FLAGS } = await import('../../config/featureFlags');
-    expect(FEATURE_FLAGS).toEqual({ buildSpecDeepLinkPid: true, buildSpecDeepLinkVtx: false });
+    expect(FEATURE_FLAGS).toEqual({ buildSpecDeepLinkPid: true, buildSpecDeepLinkVtx: true });
   });
 });
 
