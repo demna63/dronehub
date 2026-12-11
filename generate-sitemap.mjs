@@ -53,6 +53,10 @@ const localized = (page) => {
 
 async function generateSitemap() {
   const dynamicPages = [];
+  // Every post links its category and its author (functions/postSeo.js
+  // postNav); both pages are prerendered, so both belong in the sitemap.
+  const categories = new Set();
+  const authors = new Set();
 
   // დინამიკური პოსტების წამოღება (თუ ქსელი ხელმისაწვდომია)
   // ყველა გვერდი nextPageToken-ით — ადრე მხოლოდ პირველი 100 პოსტი ხვდებოდა.
@@ -60,7 +64,7 @@ async function generateSitemap() {
     const endpoint = 'https://firestore.googleapis.com/v1/projects/dronehubgeorgia-a7bd5/databases/(default)/documents/posts';
     let pageToken = '';
     do {
-      const url = `${endpoint}?pageSize=300&mask.fieldPaths=title&mask.fieldPaths=content&mask.fieldPaths=image${pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ''}`;
+      const url = `${endpoint}?pageSize=300&mask.fieldPaths=title&mask.fieldPaths=content&mask.fieldPaths=image&mask.fieldPaths=category&mask.fieldPaths=subCategory&mask.fieldPaths=authorId${pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ''}`;
       const res = await fetch(url);
       if (!res.ok) throw new Error(`Firestore ${res.status}`);
       const data = await res.json();
@@ -70,6 +74,11 @@ async function generateSitemap() {
         // rating fields left behind by a deleted one); the app 404s on it.
         const hasText = Boolean(doc.fields?.title?.stringValue?.trim() || doc.fields?.content?.stringValue?.trim());
         if (id && hasText) {
+          // Same rule as categoryIdOf in build/seoPrerender.ts.
+          const category = (doc.fields?.subCategory?.stringValue || doc.fields?.category?.stringValue || '').trim();
+          const authorId = doc.fields?.authorId?.stringValue?.trim() ?? '';
+          if (category) categories.add(category);
+          if (authorId) authors.add(authorId);
           // <image:image> lets Google Images attribute the post's picture to its page.
           const image = doc.fields?.image?.stringValue ?? '';
           dynamicPages.push({
@@ -95,7 +104,17 @@ async function generateSitemap() {
 
   // Posts are user content in their author's language: one URL each, no
   // alternates (see hasLanguageAlternates in src/utils/routeMeta.ts).
-  const allPages = [...staticPages.flatMap(localized), ...dynamicPages];
+  // Categories are interface pages (both languages); a profile is user
+  // content with one, Georgian, URL like a post.
+  const categoryPages = [...categories].sort().flatMap((category) =>
+    localized({ url: `/category/${encodeURIComponent(category)}`, changefreq: 'daily', priority: 0.7 }),
+  );
+  const authorPages = [...authors].sort().map((authorId) => ({
+    url: `/u/${encodeURIComponent(authorId)}`,
+    changefreq: 'weekly',
+    priority: 0.4,
+  }));
+  const allPages = [...staticPages.flatMap(localized), ...categoryPages, ...authorPages, ...dynamicPages];
 
   const sitemapStream = new SitemapStream({ hostname: BASE_URL });
   const writeStream = createWriteStream(OUTPUT);

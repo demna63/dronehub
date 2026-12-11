@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { SECTION_PATHS, orderPosts, prerenderPaths, renderAppShell, renderHead, renderNotFound, sectionNav, sitemapPaths } from '../../build/seoPrerender';
+import { SECTION_PATHS, categoryIdOf, headFor, orderPosts, prerenderPaths, renderAppShell, renderHead, renderNotFound, sectionNav, sitemapPaths } from '../../build/seoPrerender';
 import { languageAlternates } from './routeMeta';
 
 /**
@@ -179,5 +179,64 @@ describe('crawlable links', () => {
     expect(html).toContain('<nav aria-label="More"');
     expect(html).toContain('<a href="/post/x" style="color:#7dd3fc">Post X</a>');
     expect(html).not.toContain('dropped');
+  });
+});
+
+describe('category and author pages', () => {
+  const post = (title: string, createdAt: string, extra: Record<string, string>) => ({
+    title, content: `${title} body`, category: '', subCategory: '', image: null, author: '', authorId: '',
+    createdAt, updatedAt: null, commentsCount: undefined, ...extra,
+  });
+  const posts = new Map([
+    ['n1', post('News one', '2026-12-02T00:00:00Z', { category: 'news', author: 'DroneHub News', authorId: 'bot' })],
+    ['n2', post('News two', '2026-12-01T00:00:00Z', { category: 'news', author: 'DroneHub News', authorId: 'bot' })],
+    ['f1', post('Freestyle', '2026-11-30T00:00:00Z', { category: 'fpv', subCategory: 'freestyle', author: 'Demna', authorId: 'u1' })],
+  ]);
+  const ordered = orderPosts(posts);
+  const links = { ordered, index: new Map(ordered.map((p, i) => [p.id, i])) };
+  const render = (path: string) => {
+    const head = headFor(path, posts, links);
+    return head ? renderHead(template, head) : null;
+  };
+  const root = (html: string | null) => (html ?? '').slice((html ?? '').indexOf('<div id="root">'));
+
+  it('files a post under its most specific category', () => {
+    expect(categoryIdOf({ category: 'fpv', subCategory: 'freestyle' })).toBe('freestyle');
+    expect(categoryIdOf({ category: ' news ', subCategory: '' })).toBe('news');
+    expect(ordered.map((p) => p.category)).toEqual(['news', 'news', 'freestyle']);
+  });
+
+  it('gives a category page an <h1>, its own canonical and links to its posts only', () => {
+    const html = render('/category/news');
+    expect(root(html)).toMatch(/<h1[^>]*>სიახლე<\/h1>/);
+    expect(html).toContain('<link rel="canonical" href="https://dronehub.ge/category/news" />');
+    expect(html).toContain('hreflang="en" href="https://dronehub.ge/en/category/news"');
+    expect(root(html)).toContain('<a href="/post/n1"');
+    expect(root(html)).toContain('<a href="/post/n2"');
+    expect(root(html)).not.toContain('/post/f1"');
+  });
+
+  it('renders the English category page in English', () => {
+    const html = render('/en/category/news');
+    expect(html).toContain('<html lang="en">');
+    expect(root(html)).toMatch(/<h1[^>]*>News<\/h1>/);
+  });
+
+  it('keeps an unknown category id as its heading', () => {
+    expect(root(render('/category/drones'))).toMatch(/<h1[^>]*>drones<\/h1>/);
+  });
+
+  it("heads an author's page with their name and links their posts, Georgian only", () => {
+    const html = render('/u/bot');
+    expect(root(html)).toMatch(/<h1[^>]*>DroneHub News<\/h1>/);
+    expect(html).toContain('<link rel="canonical" href="https://dronehub.ge/u/bot" />');
+    expect(html).not.toContain('hreflang=');
+    expect(root(html)).toContain('<a href="/post/n1"');
+    expect(root(html)).not.toContain('/post/f1"');
+    expect(headFor('/en/u/bot', posts, links)).toBeNull();
+  });
+
+  it('leaves an author with no posts to the app shell', () => {
+    expect(headFor('/u/nobody', posts, links)).toBeNull();
   });
 });
