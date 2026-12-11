@@ -6,6 +6,7 @@ const { GoogleGenAI } = require('@google/genai');
 const { initializeApp } = require('firebase-admin/app');
 const { getFirestore, FieldValue } = require('firebase-admin/firestore');
 const { POST_ID, renderPostShell, templateHost, parsePostPath, shellPath } = require('./postMeta');
+const { renderPostsSitemap } = require('./postsSitemap');
 const learn = require('./reputation/learn');
 const fly = require('./reputation/fly');
 const trade = require('./reputation/trade');
@@ -595,6 +596,34 @@ exports.postMeta = onRequest({ region: FIRESTORE_REGION, maxInstances: 10 }, asy
     createdAt: typeof data.createdAt?.toDate === 'function' ? data.createdAt.toDate() : data.createdAt,
     updatedAt: snapshot.updateTime?.toDate?.(),
   }, { others, language }));
+});
+
+// =============================================================================
+// LIVE POSTS SITEMAP — Hosting rewrites /sitemap-posts.xml here (see postsSitemap.js)
+// =============================================================================
+
+exports.postsSitemap = onRequest({ region: FIRESTORE_REGION, maxInstances: 5 }, async (req, res) => {
+  let snap;
+  try {
+    snap = await db.collection('posts').select('title', 'content', 'image').get();
+  } catch (error) {
+    // A 503 tells crawlers to come back; an empty sitemap would tell them nothing exists.
+    console.error('postsSitemap: posts read failed', error);
+    res.set('Retry-After', '300').status(503).send('Service temporarily unavailable');
+    return;
+  }
+  const posts = snap.docs.map((doc) => ({
+    id: doc.id,
+    title: doc.get('title'),
+    content: doc.get('content'),
+    image: doc.get('image'),
+    updatedAt: doc.updateTime?.toDate?.(),
+  }));
+  // An hour at the CDN: a new post is listed within the hour, and crawler
+  // bursts cost one Firestore read of the collection per hour.
+  res.set('Cache-Control', 'public, max-age=0, s-maxage=3600');
+  res.type('application/xml; charset=utf-8');
+  res.status(200).send(renderPostsSitemap(posts, POST_ID));
 });
 
 // =============================================================================
