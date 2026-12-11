@@ -17,7 +17,7 @@
  * this can be unit-tested without the Functions runtime.
  */
 
-const { postJsonLd, jsonLdScript, bodyHtml, fillRoot, addToHead } = require('./postSeo');
+const { postJsonLd, jsonLdScript, bodyHtml, postNav, fillRoot, addToHead } = require('./postSeo');
 
 const SITE = 'https://dronehub.ge';
 
@@ -119,9 +119,12 @@ const removeMeta = (html, key) => {
  * @param {string} postId
  * @param {{ title?: string, content?: string, image?: string, imageWidth?: number, imageHeight?: number } | null} post
  *   null when the post does not exist.
+ * @param {{ others?: Array<{ id: string, title?: string, content?: string }>, language?: 'ka' | 'en' }} [options]
+ *   `others`: recent posts to link to from the body, so a post created since
+ *   the last deploy is not a dead end in raw HTML either.
  * @returns {string}
  */
-const renderPostShell = (template, postId, post) => {
+const renderPostShell = (template, postId, post, { others = [], language = 'ka' } = {}) => {
   // One URL per post, the Georgian one, from either language: a post is its
   // author's text, not a translation (hasLanguageAlternates in routeMeta.ts).
   const url = `${SITE}/post/${encodeURIComponent(postId)}`;
@@ -179,7 +182,12 @@ const renderPostShell = (template, postId, post) => {
   html = addToHead(html, jsonLdScript(postJsonLd(post, postId, title)));
   html = fillRoot(
     html,
-    bodyHtml({ heading: title, lead: [post.author, isoDate(post.createdAt)].filter(Boolean).join(' · '), body: post.content }),
+    bodyHtml({
+      heading: title,
+      lead: [post.author, isoDate(post.createdAt)].filter(Boolean).join(' · '),
+      body: post.content,
+      nav: postNav(post, others.filter((other) => other && other.id !== postId), language),
+    }),
   );
 
   return html;

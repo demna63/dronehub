@@ -50,7 +50,18 @@ import {
 // identical whether the prerender or the function served it.
 import postSeo from '../functions/postSeo.js';
 
-const { postJsonLd, jsonLdScript, bodyHtml, fillRoot, addToHead } = postSeo;
+const { postJsonLd, jsonLdScript, bodyHtml, postNav, postPath, postLinkText, neighbours, NAV_LABELS, fillRoot, addToHead } = postSeo;
+
+type NavGroup = { label: string; links: Array<{ href: string; text: string }> };
+
+/**
+ * Interface sections every prerendered page links to, so a crawler reading raw
+ * HTML can reach the whole site from any page. Paths are Georgian; English
+ * pages get them through `localizePath`.
+ */
+export const SECTION_PATHS = ['/', '/tools', '/map', '/events', '/builds', '/questions', '/market', '/vlogs', '/regulations'] as const;
+/** Latest posts the home page links to. */
+export const HOME_POSTS_LINKED = 30;
 
 export const APP_SHELL_FILE = 'app-shell.html';
 /** Rewrite target for /en/* paths with no prerendered file. */
@@ -65,6 +76,8 @@ const FETCH_TIMEOUT_MS = 20_000;
 interface PostSeo {
   title: string;
   content: string;
+  category: string;
+  subCategory: string;
   image: string | null;
   author: string;
   authorId: string;
@@ -145,6 +158,8 @@ interface PageHead extends RouteMeta {
   post?: { id: string; data: PostSeo };
   /** Georgian when omitted. */
   language?: Language;
+  /** Crawlable link lists for the static body. None when omitted. */
+  nav?: NavGroup[];
   /** hreflang set, written right after the canonical. None when omitted. */
   alternates?: readonly LanguageAlternate[];
 }
@@ -182,9 +197,9 @@ export const renderHead = (template: string, head: PageHead): string => {
     const { id, data } = head.post;
     html = addToHead(html, jsonLdScript(postJsonLd(data, id, head.heading)));
     const lead = [data.author, data.createdAt?.slice(0, 10)].filter(Boolean).join(' · ');
-    return fillRoot(html, bodyHtml({ heading: head.heading, lead, body: data.content }));
+    return fillRoot(html, bodyHtml({ heading: head.heading, lead, body: data.content, nav: head.nav }));
   }
-  return fillRoot(html, bodyHtml({ heading: head.heading, lead: head.description }));
+  return fillRoot(html, bodyHtml({ heading: head.heading, lead: head.description, nav: head.nav }));
 };
 
 /** The rewrite target for every non-prerendered path: no canonical claim at all. */
@@ -222,7 +237,7 @@ const fetchPosts = async (): Promise<Map<string, PostSeo>> => {
   let pageToken = '';
   do {
     const params = new URLSearchParams({ pageSize: '300' });
-    for (const field of ['title', 'content', 'image', 'author', 'authorId', 'createdAt', 'commentsCount']) {
+    for (const field of ['title', 'content', 'image', 'author', 'authorId', 'createdAt', 'commentsCount', 'category', 'subCategory']) {
       params.append('mask.fieldPaths', field);
     }
     if (pageToken) params.set('pageToken', pageToken);
@@ -240,6 +255,8 @@ const fetchPosts = async (): Promise<Map<string, PostSeo>> => {
       posts.set(id, {
         title: f.title?.stringValue?.trim() ?? '',
         content: f.content?.stringValue ?? '',
+        category: f.category?.stringValue?.trim() ?? '',
+        subCategory: f.subCategory?.stringValue?.trim() ?? '',
         image: image.startsWith('https://') ? image : null,
         author: f.author?.stringValue ?? '',
         authorId: f.authorId?.stringValue ?? '',
@@ -253,7 +270,38 @@ const fetchPosts = async (): Promise<Map<string, PostSeo>> => {
   return posts;
 };
 
-const headFor = (path: string, posts: Map<string, PostSeo> | null): PageHead | null => {
+/** A real post: one with a title or a body (an empty document is leftover rating fields). */
+const isRealPost = (post: PostSeo | undefined): post is PostSeo => Boolean(post && (post.title || post.content.trim()));
+
+/**
+ * Real posts, newest first, as `{ id, title, content }`. The order every
+ * post's neighbour links follow, and the home page's "latest" list.
+ */
+export const orderPosts = (posts: Map<string, PostSeo> | null): Array<{ id: string; title: string; content: string }> =>
+  [...(posts ?? new Map<string, PostSeo>())]
+    .filter(([, post]) => isRealPost(post))
+    .sort(([idA, a], [idB, b]) => (b.createdAt ?? '').localeCompare(a.createdAt ?? '') || idA.localeCompare(idB))
+    .map(([id, post]) => ({ id, title: post.title, content: post.content }));
+
+/** Links to the interface sections, titled as each page titles itself. */
+export const sectionNav = (language: Language): NavGroup => {
+  const t = translatorFor(language);
+  return {
+    label: NAV_LABELS[language].sections,
+    links: SECTION_PATHS.map((path) => ({
+      href: localizePath(path, language),
+      text: path === '/' ? NAV_LABELS[language].home : resolveRouteMeta(path, t, {}, language).title.replace(` | ${BASE_TITLE}`, ''),
+    })),
+  };
+};
+
+interface LinkContext {
+  ordered: Array<{ id: string; title: string; content: string }>;
+  /** Post id -> its index in `ordered`. */
+  index: Map<string, number>;
+}
+
+const headFor = (path: string, posts: Map<string, PostSeo> | null, links: LinkContext): PageHead | null => {
   const language = languageFromPathname(path);
   const route = stripLocale(path);
   const t = translatorFor(language);
@@ -262,7 +310,16 @@ const headFor = (path: string, posts: Map<string, PostSeo> | null): PageHead | n
     const meta = resolveRouteMeta(route, t, {}, language);
     // The home title is a tagline ("DroneHub Georgia | …"); its heading is the feed's.
     const heading = route === '/' ? t('feed_home_title') : meta.title.replace(` | ${BASE_TITLE}`, '');
-    return { ...meta, type: 'website', image: null, heading, language, alternates: languageAlternates(route) };
+    const nav: NavGroup[] = [sectionNav(language)];
+    if (route === '/') {
+      // The home page is where most crawls start: it links every recent post,
+      // and each post links on to its neighbours from there.
+      nav.push({
+        label: NAV_LABELS[language].recent,
+        links: links.ordered.slice(0, HOME_POSTS_LINKED).map((post) => ({ href: postPath(post.id), text: postLinkText(post) })),
+      });
+    }
+    return { ...meta, type: 'website', image: null, heading, language, alternates: languageAlternates(route), nav };
   }
   // A post has one URL, the Georgian one (hasLanguageAlternates). An /en post
   // path never comes from our sitemap; postMeta answers it at request time.
@@ -270,8 +327,9 @@ const headFor = (path: string, posts: Map<string, PostSeo> | null): PageHead | n
   const post = posts?.get(postMatch[1]);
   // Unknown post, or an empty document that is not a real post: leave it to
   // postMeta, which answers it with a 404.
-  if (!post || !(post.title || post.content.trim())) return null;
+  if (!isRealPost(post)) return null;
   const meta = resolveRouteMeta(route, t, { title: post.title || undefined, description: post.content || undefined });
+  const others = neighbours(links.ordered, links.index.get(postMatch[1]) ?? -1);
   return {
     ...meta,
     type: 'article',
@@ -279,6 +337,7 @@ const headFor = (path: string, posts: Map<string, PostSeo> | null): PageHead | n
     heading: post.title || meta.title.replace(` | ${BASE_TITLE}`, ''),
     post: { id: postMatch[1], data: post },
     language,
+    nav: postNav(post, others, language),
   };
 };
 
@@ -327,6 +386,9 @@ export const seoPrerender = (): Plugin => {
         }
       }
 
+      const ordered = orderPosts(posts);
+      const links: LinkContext = { ordered, index: new Map(ordered.map((post, i) => [post.id, i])) };
+
       await writeFile(join(outDir, APP_SHELL_FILE), renderAppShell(template));
       await writeFile(join(outDir, APP_SHELL_EN_FILE), renderAppShell(template, 'en'));
       await writeFile(join(outDir, NOT_FOUND_FILE), renderNotFound(template));
@@ -335,7 +397,7 @@ export const seoPrerender = (): Plugin => {
       let skipped = 0;
       await Promise.all(
         paths.map(async (path) => {
-          const head = headFor(path, posts);
+          const head = headFor(path, posts, links);
           if (!head) {
             skipped += 1;
             return;

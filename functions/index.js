@@ -517,6 +517,30 @@ const fetchShell = async (host, language) => {
   return res.text();
 };
 
+/** Posts a function-rendered post links to; one extra so the post itself can be skipped. */
+const RECENT_POSTS_LINKED = 7;
+
+/**
+ * Latest posts as `{ id, title, content }` for the crawlable "more posts"
+ * list. Best effort: a failed query only costs the links, never the page.
+ */
+const recentPosts = async () => {
+  try {
+    const snap = await db
+      .collection('posts')
+      .orderBy('createdAt', 'desc')
+      .limit(RECENT_POSTS_LINKED)
+      .select('title', 'content')
+      .get();
+    return snap.docs
+      .map((doc) => ({ id: doc.id, title: doc.get('title'), content: doc.get('content') }))
+      .filter((post) => String(post.title || '').trim() || String(post.content || '').trim());
+  } catch (error) {
+    console.error('postMeta: recent posts query failed', error);
+    return [];
+  }
+};
+
 exports.postMeta = onRequest({ region: FIRESTORE_REGION, maxInstances: 10 }, async (req, res) => {
   const host = templateHost(req.get('x-forwarded-host'));
   // /post/<id>[/...] or /en/post/<id>[/...]
@@ -564,12 +588,13 @@ exports.postMeta = onRequest({ region: FIRESTORE_REGION, maxInstances: 10 }, asy
     return;
   }
   const data = snapshot.data();
+  const others = await recentPosts();
   res.status(200).send(renderPostShell(template, postId, {
     ...data,
     // Timestamps -> Dates for the structured data; updateTime is the document's.
     createdAt: typeof data.createdAt?.toDate === 'function' ? data.createdAt.toDate() : data.createdAt,
     updatedAt: snapshot.updateTime?.toDate?.(),
-  }));
+  }, { others, language }));
 });
 
 // =============================================================================

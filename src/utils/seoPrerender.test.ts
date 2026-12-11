@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { prerenderPaths, renderAppShell, renderHead, renderNotFound, sitemapPaths } from '../../build/seoPrerender';
+import { SECTION_PATHS, orderPosts, prerenderPaths, renderAppShell, renderHead, renderNotFound, sectionNav, sitemapPaths } from '../../build/seoPrerender';
 import { languageAlternates } from './routeMeta';
 
 /**
@@ -141,5 +141,43 @@ describe('English pages', () => {
       ['/', '/en', '/en/tools', '/post/abc', '/tools'].sort(),
     );
     expect(prerenderPaths(['/tools', '/en/tools'])).toHaveLength(2);
+  });
+});
+
+describe('crawlable links', () => {
+  const postData = (title: string, createdAt: string | null) => ({
+    title, content: `${title} body`, category: '', subCategory: '', image: null, author: '', authorId: '',
+    createdAt, updatedAt: null, commentsCount: undefined,
+  });
+
+  it('orders real posts newest first and drops empty documents', () => {
+    const posts = new Map([
+      ['old', postData('Old', '2026-01-01T00:00:00Z')],
+      ['new', postData('New', '2026-12-01T00:00:00Z')],
+      ['empty', { ...postData('', '2026-12-05T00:00:00Z'), content: ' ' }],
+      ['undated', postData('Undated', null)],
+    ]);
+    expect(orderPosts(posts).map((post) => post.id)).toEqual(['new', 'old', 'undated']);
+    expect(orderPosts(null)).toEqual([]);
+  });
+
+  it('links every section in the page language', () => {
+    const ka = sectionNav('ka');
+    const en = sectionNav('en');
+    expect(ka.links.map((link) => link.href)).toEqual([...SECTION_PATHS]);
+    expect(en.links[0].href).toBe('/en');
+    expect(en.links.every((link) => link.href.startsWith('/en'))).toBe(true);
+    expect(ka.links.every((link) => link.text.trim() !== '')).toBe(true);
+  });
+
+  it('writes the links into #root as plain anchors', () => {
+    const html = renderHead(template, {
+      ...head,
+      type: 'website',
+      nav: [{ label: 'More', links: [{ href: '/post/x', text: 'Post X' }, { href: '', text: 'dropped' }] }],
+    });
+    expect(html).toContain('<nav aria-label="More"');
+    expect(html).toContain('<a href="/post/x" style="color:#7dd3fc">Post X</a>');
+    expect(html).not.toContain('dropped');
   });
 });
