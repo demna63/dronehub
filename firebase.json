@@ -24,6 +24,13 @@
     "trailingSlash": false,
     "rewrites": [
       {
+        "source": "/sitemap-posts.xml",
+        "function": {
+          "functionId": "postsSitemap",
+          "region": "europe-west1"
+        }
+      },
+      {
         "source": "/post/**",
         "function": {
           "functionId": "postMeta",

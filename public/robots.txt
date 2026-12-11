@@ -8,3 +8,5 @@ Disallow: /saved
 Disallow: /search
 
 Sitemap: https://dronehub.ge/sitemap.xml
+# Every post, read live from Firestore, so posts published since the last deploy are listed too.
+Sitemap: https://dronehub.ge/sitemap-posts.xml

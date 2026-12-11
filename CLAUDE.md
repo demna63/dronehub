@@ -22,7 +22,7 @@ npm run deploy:hosting
 firebase deploy --only firestore:rules,storage,functions  # rules/functions (Storage target is `storage`)
 ```
 **Deploy order: functions before hosting.** `firebase.json` rewrites `/post/**` to the
-`postMeta` function; Hosting refuses a release whose rewrite names a function that
+`postMeta` function and `/sitemap-posts.xml` to `postsSitemap`; Hosting refuses a release whose rewrite names a function that
 does not exist yet.
 
 ## არქიტექტურა
@@ -52,6 +52,9 @@ does not exist yet.
   limits and mechanics; `scripts/sync-marketplace-policy.ts` — writes `config/marketplace`
 - `functions/postMeta.js` — per-post `<head>` for posts created since the last deploy, and a
   real 404 for unknown post ids
+- `functions/postsSitemap.js` — `/sitemap-posts.xml`, every post read live from Firestore
+  (`postsSitemap` function, CDN-cached an hour), so posts published after a deploy are listed;
+  `sitemap.xml` stays build-time and also feeds the prerender
 - `build/seoPrerender.ts` — Vite plugin: writes `dist/<path>/index.html` per sitemap URL,
   `dist/app-shell.html` (no canonical) and `dist/404.html` (noindex)
 - `src/utils/routeMeta.ts` — route → title/description/canonical, shared by the prerender
