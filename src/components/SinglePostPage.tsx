@@ -99,17 +99,18 @@ const SinglePostPage: React.FC<SinglePostPageProps> = ({
               {similarPosts.length > 0 ? (
                 <div className="flex flex-col">
                   {similarPosts.map(simPost => (
-                    <button
-                      type="button"
+                    // A real link, not a click handler: crawlers follow <a href>,
+                    // and it opens in a new tab like any other post link.
+                    <Link
                       key={simPost.id}
-                      onClick={() => navigate(`/post/${simPost.id}`)}
+                      to={`/post/${simPost.id}`}
                       className="flex flex-col gap-1 rounded-[10px] px-2.5 py-2.5 text-left transition-colors hover:bg-white/5"
                     >
                       <span className="line-clamp-2 text-sm font-bold text-ink-2">{localizePost(simPost, language).title}</span>
                       <span className="text-xs text-ink-3">
                         {simPost.author} · {t('related_comments_count', { count: simPost.commentsCount || 0 })}
                       </span>
-                    </button>
+                    </Link>
                   ))}
                 </div>
               ) : (

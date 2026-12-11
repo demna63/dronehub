@@ -11,7 +11,12 @@ const { POST_ID, renderPostShell, templateHost, summarize, pageTitle, parsePostP
   parsePostPath: (path: string) => { language: 'ka' | 'en'; postId: string };
   shellPath: (language: 'ka' | 'en') => string;
   POST_ID: RegExp;
-  renderPostShell: (template: string, postId: string, post: Record<string, unknown> | null) => string;
+  renderPostShell: (
+    template: string,
+    postId: string,
+    post: Record<string, unknown> | null,
+    options?: { others?: Array<{ id: string; title?: string; content?: string }>; language?: 'ka' | 'en' },
+  ) => string;
   templateHost: (forwardedHost: string | undefined) => string;
   summarize: (content: string) => string;
 };
@@ -189,5 +194,31 @@ describe('English post paths', () => {
     expect(html).not.toContain('hreflang=');
     expect(html).toContain('<link rel="canonical" href="https://dronehub.ge/post/abc123"');
     expect(renderPostShell(home, 'gone', null)).not.toContain('hreflang=');
+  });
+});
+
+describe('renderPostShell links', () => {
+  const post = { title: 'T', content: 'Body', authorId: 'u1', category: 'news' };
+
+  it('links home, category, author and recent posts in the raw body, never the post itself', () => {
+    const html = renderPostShell(template, 'abc123', post, {
+      others: [{ id: 'abc123', title: 'Itself' }, { id: 'xyz', title: 'Other post' }],
+    });
+    const root = html.slice(html.indexOf('<div id="root">'));
+    expect(root).toContain('<a href="/" ');
+    expect(root).toContain('<a href="/category/news" ');
+    expect(root).toContain('<a href="/u/u1" ');
+    expect(root).toContain('<a href="/post/xyz" style="color:#7dd3fc">Other post</a>');
+    expect(root).not.toContain('/post/abc123"');
+  });
+
+  it('still links home when there are no recent posts', () => {
+    const html = renderPostShell(template, 'abc123', { title: 'T', content: 'Body' });
+    expect(html.slice(html.indexOf('<div id="root">'))).toContain('<a href="/" ');
+  });
+
+  it('adds no links to a 404', () => {
+    const html = renderPostShell(template, 'gone', null, { others: [{ id: 'xyz', title: 'Other' }] });
+    expect(html).toContain('<div id="root"></div>');
   });
 });

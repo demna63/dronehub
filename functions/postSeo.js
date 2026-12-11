@@ -13,9 +13,26 @@
  *   mounts with createRoot (not hydrate), which replaces it on first render;
  *   until then crawlers that don't execute JS (Bing's first pass, AI crawlers,
  *   link unfurlers) read the page instead of an empty <div>.
+ * - `navHtml` / `postNav`: plain `<a href>` lists in that body. Without them
+ *   every prerendered page was a dead end in raw HTML: Ahrefs' 2026-12-10 crawl
+ *   found 369 of 372 pages with no outgoing links and 329 orphans, reachable
+ *   only through the sitemap, which reads as low-value to search engines.
+ *   Each post now links to the home page, its category, its author and its
+ *   neighbours in time, so every post has incoming links from two sides.
  */
 
 const SITE = 'https://dronehub.ge';
+/** Labels for the crawlable link lists. Functions cannot import the SPA's translations. */
+const NAV_LABELS = {
+  ka: { home: 'მთავარი', more: 'სხვა პოსტები', recent: 'ბოლო პოსტები', sections: 'განყოფილებები', author: 'ავტორის პროფილი', category: 'კატეგორია' },
+  en: { home: 'Home', more: 'More posts', recent: 'Latest posts', sections: 'Sections', author: 'Author profile', category: 'Category' },
+};
+/** Neighbouring posts each post links to (half newer, half older). */
+const NEIGHBOURS = 6;
+/** Hard cap per list, so a body stays a summary and not a site index. */
+const LINKS_MAX = 40;
+const LINK_TEXT_MAX = 90;
+
 /** Google truncates headlines past this. */
 const HEADLINE_MAX = 110;
 /** Enough body for a crawler to understand the post; not a full mirror. */
@@ -84,11 +101,95 @@ const jsonLdScript = (ld) =>
   `<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>`;
 
 /**
+ * @typedef {{ href: string, text: string }} NavLink
+ * @typedef {{ label: string, links: NavLink[] }} NavGroup
+ */
+
+/**
+ * Crawlable link lists: one <nav> per non-empty group. Links without an href
+ * or text are dropped; each group is capped at LINKS_MAX.
+ * @param {NavGroup[] | undefined} groups
+ * @returns {string}
+ */
+const navHtml = (groups) =>
+  (groups || [])
+    .map((group) => ({
+      label: group.label,
+      links: (group.links || [])
+        .filter((link) => link && link.href && String(link.text || '').trim())
+        .slice(0, LINKS_MAX),
+    }))
+    .filter((group) => group.links.length > 0)
+    .map(
+      (group) =>
+        `<nav aria-label="${escapeHtml(group.label)}" style="margin-top:24px">` +
+        `<h2 style="color:#f8fafc;font-size:18px">${escapeHtml(group.label)}</h2>` +
+        '<ul style="padding-left:20px">' +
+        group.links
+          .map(
+            (link) =>
+              `<li><a href="${escapeHtml(link.href)}" style="color:#7dd3fc">${escapeHtml(cut(String(link.text).replace(/\s+/g, ' '), LINK_TEXT_MAX))}</a></li>`,
+          )
+          .join('') +
+        '</ul></nav>',
+    )
+    .join('');
+
+/** What a link to a post says: its title, or the start of an untitled body. */
+const postLinkText = (post) => {
+  const title = String((post && post.title) || '').trim();
+  return title || cut(String((post && post.content) || '').replace(/\s+/g, ' '), 60);
+};
+
+/** Root-relative path of a post; posts have one, Georgian, URL. */
+const postPath = (id) => `/post/${encodeURIComponent(id)}`;
+
+/**
+ * Up to `count` posts around `index` in `list` (half before, half after,
+ * topped up from the other side near either end), never the post itself.
+ * Linking each post to its neighbours chains the whole list together.
+ * @template T
+ * @param {T[]} list
+ * @param {number} index
+ * @param {number} [count]
+ * @returns {T[]}
+ */
+const neighbours = (list, index, count = NEIGHBOURS) => {
+  if (index < 0 || index >= list.length) return list.slice(0, count);
+  const half = Math.floor(count / 2);
+  let start = Math.max(0, index - half);
+  const end = Math.min(list.length, start + count + 1);
+  start = Math.max(0, end - count - 1);
+  return list.slice(start, end).filter((_, i) => start + i !== index).slice(0, count);
+};
+
+/**
+ * Link groups for one post's body: where it sits on the site, then other posts.
+ * @param {{ category?: string, subCategory?: string, authorId?: string }} post
+ * @param {Array<{ id: string, title?: string, content?: string }>} others
+ * @param {'ka' | 'en'} [language]
+ * @returns {NavGroup[]}
+ */
+const postNav = (post, others, language = 'ka') => {
+  const labels = NAV_LABELS[language] || NAV_LABELS.ka;
+  const prefix = language === 'en' ? '/en' : '';
+  const category = String((post && (post.subCategory || post.category)) || '').trim();
+  const authorId = String((post && post.authorId) || '').trim();
+  const site = [{ href: prefix || '/', text: labels.home }];
+  if (category) site.push({ href: `${prefix}/category/${encodeURIComponent(category)}`, text: `${labels.category}: ${category}` });
+  if (authorId) site.push({ href: `/u/${encodeURIComponent(authorId)}`, text: labels.author });
+  return [
+    { label: labels.sections, links: site },
+    { label: labels.more, links: (others || []).map((other) => ({ href: postPath(other.id), text: postLinkText(other) })) },
+  ];
+};
+
+/**
  * Static content for #root. Inline styles only: no stylesheet has loaded yet,
  * and the block is replaced as soon as React mounts.
- * @param {{ heading: string, lead?: string, body?: string }} content
+ * @param {{ heading: string, lead?: string, body?: string, nav?: NavGroup[] }} content
  */
-const bodyHtml = ({ heading, lead, body }) => {
+const bodyHtml = ({ heading, lead, body, nav }) => {
   const paragraphs = cut(body, BODY_PREVIEW_MAX)
     .split(/\n{2,}/)
     .map((p) => p.trim())
@@ -100,6 +201,7 @@ const bodyHtml = ({ heading, lead, body }) => {
     `<h1 style="color:#f8fafc;font-size:26px;line-height:1.25">${escapeHtml(heading)}</h1>` +
     (lead ? `<p style="color:#94a3b8">${escapeHtml(lead)}</p>` : '') +
     paragraphs +
+    navHtml(nav) +
     '</main>'
   );
 };
@@ -116,4 +218,17 @@ const fillRoot = (html, inner) => html.replace(ROOT, () => `<div id="root">${inn
 /** Adds `<script>` before </head>. */
 const addToHead = (html, tag) => html.replace('</head>', () => `${tag}\n  </head>`);
 
-module.exports = { postJsonLd, jsonLdScript, bodyHtml, fillRoot, addToHead, escapeHtml };
+module.exports = {
+  postJsonLd,
+  jsonLdScript,
+  bodyHtml,
+  navHtml,
+  postNav,
+  postLinkText,
+  postPath,
+  neighbours,
+  NAV_LABELS,
+  fillRoot,
+  addToHead,
+  escapeHtml,
+};
