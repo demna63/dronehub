@@ -24,8 +24,8 @@
 const SITE = 'https://dronehub.ge';
 /** Labels for the crawlable link lists. Functions cannot import the SPA's translations. */
 const NAV_LABELS = {
-  ka: { home: 'მთავარი', more: 'სხვა პოსტები', recent: 'ბოლო პოსტები', sections: 'განყოფილებები', author: 'ავტორის პროფილი', category: 'კატეგორია' },
-  en: { home: 'Home', more: 'More posts', recent: 'Latest posts', sections: 'Sections', author: 'Author profile', category: 'Category' },
+  ka: { home: 'მთავარი', more: 'სხვა პოსტები', recent: 'ბოლო პოსტები', sections: 'განყოფილებები', author: 'ავტორის პროფილი', category: 'კატეგორია', inCategory: 'პოსტები ამ კატეგორიაში', byAuthor: 'ავტორის პოსტები' },
+  en: { home: 'Home', more: 'More posts', recent: 'Latest posts', sections: 'Sections', author: 'Author profile', category: 'Category', inCategory: 'Posts in this category', byAuthor: 'Posts by this author' },
 };
 /** Neighbouring posts each post links to (half newer, half older). */
 const NEIGHBOURS = 6;

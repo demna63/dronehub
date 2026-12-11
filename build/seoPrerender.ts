@@ -38,6 +38,7 @@ import {
   type LanguageAlternate,
   type RouteMeta,
 } from '../src/utils/routeMeta';
+import { postCategoryLabel } from '../src/utils/postCategory';
 import {
   DEFAULT_LANGUAGE,
   OG_LOCALE,
@@ -273,15 +274,39 @@ const fetchPosts = async (): Promise<Map<string, PostSeo>> => {
 /** A real post: one with a title or a body (an empty document is leftover rating fields). */
 const isRealPost = (post: PostSeo | undefined): post is PostSeo => Boolean(post && (post.title || post.content.trim()));
 
+/** A post as the link lists need it. */
+export interface OrderedPost {
+  id: string;
+  title: string;
+  content: string;
+  /** The most specific category id (sub-category first), as `/category/:id` uses it. */
+  category: string;
+  author: string;
+  authorId: string;
+}
+
+/** The category id a post is filed under: the same rule as PostCard's link. */
+export const categoryIdOf = (post: Pick<PostSeo, 'category' | 'subCategory'>): string =>
+  (post.subCategory || post.category || '').trim();
+
 /**
- * Real posts, newest first, as `{ id, title, content }`. The order every
- * post's neighbour links follow, and the home page's "latest" list.
+ * Real posts, newest first. The order every post's neighbour links follow,
+ * the home page's "latest" list and the category and author lists.
  */
-export const orderPosts = (posts: Map<string, PostSeo> | null): Array<{ id: string; title: string; content: string }> =>
+export const orderPosts = (posts: Map<string, PostSeo> | null): OrderedPost[] =>
   [...(posts ?? new Map<string, PostSeo>())]
     .filter(([, post]) => isRealPost(post))
     .sort(([idA, a], [idB, b]) => (b.createdAt ?? '').localeCompare(a.createdAt ?? '') || idA.localeCompare(idB))
-    .map(([id, post]) => ({ id, title: post.title, content: post.content }));
+    .map(([id, post]) => ({
+      id,
+      title: post.title,
+      content: post.content,
+      category: categoryIdOf(post),
+      author: post.author.trim(),
+      authorId: post.authorId.trim(),
+    }));
+
+const postLinks = (list: readonly OrderedPost[]) => list.map((post) => ({ href: postPath(post.id), text: postLinkText(post) }));
 
 /** Links to the interface sections, titled as each page titles itself. */
 export const sectionNav = (language: Language): NavGroup => {
@@ -296,16 +321,74 @@ export const sectionNav = (language: Language): NavGroup => {
 };
 
 interface LinkContext {
-  ordered: Array<{ id: string; title: string; content: string }>;
+  ordered: OrderedPost[];
   /** Post id -> its index in `ordered`. */
   index: Map<string, number>;
 }
 
-const headFor = (path: string, posts: Map<string, PostSeo> | null, links: LinkContext): PageHead | null => {
+/** A path segment as the SPA's router sees it; a malformed escape stays as written. */
+const safeDecode = (segment: string): string => {
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return segment;
+  }
+};
+
+/**
+ * A category page (`/category/:id`, both languages): the feed filtered to one
+ * category. Without a prerendered file Hosting served the empty app shell,
+ * which crawlers read as a page with no <h1> and no content.
+ */
+const categoryHead = (route: string, id: string, language: Language, links: LinkContext): PageHead => {
+  const t = translatorFor(language);
+  const heading = postCategoryLabel({ category: id }, t) ?? id;
+  const meta = resolveRouteMeta(route, t, { title: heading, description: `${heading} — ${NAV_LABELS[language].inCategory}` }, language);
+  return {
+    ...meta,
+    type: 'website',
+    image: null,
+    heading,
+    language,
+    alternates: languageAlternates(route),
+    nav: [
+      sectionNav(language),
+      { label: NAV_LABELS[language].inCategory, links: postLinks(links.ordered.filter((post) => post.category === id)) },
+    ],
+  };
+};
+
+/**
+ * An author's profile (`/u/:id`): user content, so Georgian only, like a post.
+ * Headed by the name on the author's newest post; an id with no posts is left
+ * to the app shell, which knows whether the account exists.
+ */
+const profileHead = (route: string, id: string, language: Language, links: LinkContext): PageHead | null => {
+  if (language !== DEFAULT_LANGUAGE) return null;
+  const own = links.ordered.filter((post) => post.authorId === id);
+  if (own.length === 0) return null;
+  const t = translatorFor(language);
+  const heading = own.find((post) => post.author)?.author || t('route_user');
+  const meta = resolveRouteMeta(route, t, { title: heading, description: `${heading} — ${NAV_LABELS[language].byAuthor}` }, language);
+  return {
+    ...meta,
+    type: 'website',
+    image: null,
+    heading,
+    language,
+    nav: [sectionNav(language), { label: NAV_LABELS[language].byAuthor, links: postLinks(own) }],
+  };
+};
+
+export const headFor = (path: string, posts: Map<string, PostSeo> | null, links: LinkContext): PageHead | null => {
   const language = languageFromPathname(path);
   const route = stripLocale(path);
   const t = translatorFor(language);
   const postMatch = /^\/post\/([^/]+)$/.exec(route);
+  const categoryMatch = /^\/category\/([^/]+)$/.exec(route);
+  if (categoryMatch) return categoryHead(route, safeDecode(categoryMatch[1]), language, links);
+  const profileMatch = /^\/u\/([^/]+)$/.exec(route);
+  if (profileMatch) return profileHead(route, safeDecode(profileMatch[1]), language, links);
   if (!postMatch) {
     const meta = resolveRouteMeta(route, t, {}, language);
     // The home title is a tagline ("DroneHub Georgia | …"); its heading is the feed's.
@@ -316,7 +399,7 @@ const headFor = (path: string, posts: Map<string, PostSeo> | null, links: LinkCo
       // and each post links on to its neighbours from there.
       nav.push({
         label: NAV_LABELS[language].recent,
-        links: links.ordered.slice(0, HOME_POSTS_LINKED).map((post) => ({ href: postPath(post.id), text: postLinkText(post) })),
+        links: postLinks(links.ordered.slice(0, HOME_POSTS_LINKED)),
       });
     }
     return { ...meta, type: 'website', image: null, heading, language, alternates: languageAlternates(route), nav };
@@ -375,7 +458,8 @@ export const seoPrerender = (): Plugin => {
       const paths = prerenderPaths(sitemapPaths(await readFile(join(outDir, 'sitemap.xml'), 'utf8')));
 
       let posts: Map<string, PostSeo> | null = null;
-      if (paths.some((path) => path.startsWith('/post/'))) {
+      // Posts feed the post pages and the category and author lists.
+      if (paths.some((path) => /^\/(?:en\/)?(?:post|category|u)\//.test(path))) {
         try {
           posts = await fetchPosts();
         } catch (error) {
@@ -413,7 +497,7 @@ export const seoPrerender = (): Plugin => {
       );
 
       config.logger.info(
-        `[seo-prerender] ${written} pages written${skipped ? `, ${skipped} unknown posts left to the app shell` : ''}`,
+        `[seo-prerender] ${written} pages written${skipped ? `, ${skipped} pages left to the app shell` : ''}`,
       );
     },
   };
