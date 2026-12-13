@@ -110,6 +110,24 @@ describe('renderPostShell', () => {
     });
   });
 
+  it('adds NewsArticle structured data to a news-agent post created since the deploy', () => {
+    const html = renderPostShell(template, 'news1', {
+      ...post, author: 'DroneHub News', authorId: 'dronehub-news', source: 'news-agent',
+      sourceUrl: 'https://example.com/report', createdAt: new Date('2026-12-01T08:00:00Z'),
+      updatedAt: new Date('2026-12-01T09:00:00Z'),
+    });
+    const blocks = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((m) => JSON.parse(m[1]));
+    const article = blocks.find((b) => b['@type'] === 'NewsArticle');
+    expect(article).toMatchObject({
+      url: 'https://dronehub.ge/post/news1',
+      datePublished: '2026-12-01T08:00:00.000Z',
+      dateModified: '2026-12-01T09:00:00.000Z',
+      author: { '@type': 'Organization', name: 'DroneHub News' },
+      publisher: { '@type': 'Organization', '@id': 'https://dronehub.ge/#organization' },
+      isBasedOn: 'https://example.com/report',
+    });
+  });
+
   it('cannot be broken out of by a post containing </script>', () => {
     const html = renderPostShell(template, 'abc123', { title: 'x', content: '</script><script>alert(1)</script>' });
     expect(html).not.toContain('<script>alert(1)</script>');
