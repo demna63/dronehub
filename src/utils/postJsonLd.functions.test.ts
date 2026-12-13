@@ -121,20 +121,31 @@ describe('postJsonLd: news-agent post', () => {
 });
 
 describe("postJsonLd: a member's post", () => {
-  it('stays a DiscussionForumPosting with a Person author', () => {
-    const ld = postJsonLd(
-      { title: 'ჩემი 5" build', content: 'x', author: 'Dimitri', authorId: 'u1', sourceUrl: 'https://example.com/' },
-      'abc',
-      'ჩემი 5" build',
-    );
+  const member = {
+    title: 'ჩემი 5" build', content: 'x', image: 'https://example.com/b.jpg', author: 'Dimitri', authorId: 'u1',
+    sourceUrl: 'https://example.com/', createdAt: '2026-03-20T20:05:26.078Z', updatedAt: '2026-03-21T10:00:00.000Z',
+  };
+  const ld = postJsonLd(member, 'abc', member.title);
+
+  it('is an Article that meets Google Article guidance', () => {
+    expect(ld['@type']).toBe('Article');
+    expectGoogleArticle(ld);
+  });
+
+  it('names the member as a Person author and the site as publisher', () => {
     expect(ld).toMatchObject({
-      '@type': 'DiscussionForumPosting',
-      '@id': 'https://dronehub.ge/post/abc#posting',
-      text: 'x',
-      author: { '@type': 'Person', name: 'Dimitri' },
+      '@id': 'https://dronehub.ge/post/abc#article',
+      articleBody: 'x',
+      author: { '@type': 'Person', name: 'Dimitri', url: 'https://dronehub.ge/u/u1' },
+      publisher: { '@type': 'Organization', '@id': 'https://dronehub.ge/#organization' },
     });
-    expect(ld).not.toHaveProperty('publisher');
+    // isBasedOn is for the news agent's source report, never a member's field.
     expect(ld).not.toHaveProperty('isBasedOn');
+    expect(ld).not.toHaveProperty('text');
+  });
+
+  it('no post is a DiscussionForumPosting any more', () => {
+    expect(ld['@type']).not.toBe('DiscussionForumPosting');
   });
 });
 

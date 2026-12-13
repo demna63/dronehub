@@ -94,13 +94,14 @@ describe('renderPostShell', () => {
     expect(root).toContain('&lt;b&gt;bold&lt;/b&gt;');
   });
 
-  it('adds DiscussionForumPosting structured data', () => {
+  it('adds Article structured data', () => {
     const html = renderPostShell(template, 'abc123', {
       ...post, author: 'Dimitri', authorId: 'u1', createdAt: new Date('2026-03-20T20:05:26Z'), commentsCount: 3,
     });
     const blocks = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((m) => JSON.parse(m[1]));
-    const posting = blocks.find((b) => b['@type'] === 'DiscussionForumPosting');
+    const posting = blocks.find((b) => b['@type'] === 'Article');
     expect(posting).toMatchObject({
+      publisher: { '@id': 'https://dronehub.ge/#organization' },
       headline: 'ჩემი 5" freestyle build',
       url: 'https://dronehub.ge/post/abc123',
       datePublished: '2026-03-20T20:05:26.000Z',

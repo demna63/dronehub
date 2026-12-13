@@ -5,13 +5,13 @@
  * postMeta (posts created since): one implementation, so a post's raw HTML
  * is the same whichever path served it.
  *
- * - `postJsonLd`: a member's post is a schema.org DiscussionForumPosting —
- *   headline, body, author, dates, image, comment count — which Google uses
- *   for forum/community result features. A news-agent post (see newsPost.js)
- *   is a NewsArticle instead: it is the site's own reporting, not a member's
- *   discussion, so it names DroneHub Georgia as publisher and the original
- *   report as `isBasedOn`. Before that split, Ahrefs' 2026-12-12 crawl listed
- *   350 article pages "missing Article schema", 239 of them news posts.
+ * - `postJsonLd`: every post is a schema.org Article — headline, body,
+ *   author, dates, image, comment count, DroneHub Georgia as publisher. A
+ *   news-agent post (see newsPost.js) is a NewsArticle with an Organization
+ *   author and the original report as `isBasedOn`; a member's post is an
+ *   Article with a Person author. They used to be DiscussionForumPosting,
+ *   which Ahrefs' 2026-12-12 crawl listed as 350 article pages "missing
+ *   Article schema"; the owner chose Article for members' posts too.
  * - `bodyHtml`: an <h1> and the opening text, placed inside #root. The SPA
  *   mounts with createRoot (not hydrate), which replaces it on first render;
  *   until then crawlers that don't execute JS (Bing's first pass, AI crawlers,
@@ -78,7 +78,7 @@ const httpsOrNull = (value) => (typeof value === 'string' && /^https:\/\/\S+$/.t
  * @param {string} id
  * @param {string} headline the title the page shows (already derived for untitled posts)
  * @returns {object} JSON-LD object: NewsArticle for a news-agent post,
- *   DiscussionForumPosting for a member's.
+ *   Article for a member's.
  */
 const postJsonLd = (post, id, headline) => {
   const url = `${SITE}/post/${encodeURIComponent(id)}`;
@@ -88,15 +88,15 @@ const postJsonLd = (post, id, headline) => {
   const body = String(post.content || '').trim();
   const ld = {
     '@context': 'https://schema.org',
-    '@type': news ? 'NewsArticle' : 'DiscussionForumPosting',
-    '@id': `${url}${news ? '#article' : '#posting'}`,
+    '@type': news ? 'NewsArticle' : 'Article',
+    '@id': `${url}#article`,
     url,
     mainEntityOfPage: url,
     headline: cut(headline, HEADLINE_MAX),
+    articleBody: body,
     isPartOf: { '@id': `${SITE}/#website` },
+    publisher: { ...ORGANIZATION },
   };
-  if (news) ld.articleBody = body;
-  else ld.text = body;
   if (published) ld.datePublished = published;
   if (modified) ld.dateModified = modified;
   if (post.author || news) {
@@ -105,7 +105,6 @@ const postJsonLd = (post, id, headline) => {
     if (post.authorId) ld.author.url = `${SITE}/u/${encodeURIComponent(post.authorId)}`;
   }
   if (news) {
-    ld.publisher = { ...ORGANIZATION };
     const basedOn = httpsOrNull(post.sourceUrl);
     if (basedOn) ld.isBasedOn = basedOn;
   }

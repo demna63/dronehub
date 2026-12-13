@@ -94,7 +94,8 @@ describe('renderHead body', () => {
         },
       },
     });
-    expect(html).toContain('"@type":"DiscussionForumPosting"');
+    expect(html).toContain('"@type":"Article"');
+    expect(html).not.toContain('DiscussionForumPosting');
     expect(html).toContain('Dimitri · 2026-03-20');
     expect(html).toContain('<p>Body text</p>');
   });
@@ -123,7 +124,7 @@ describe('renderHead body', () => {
       publisher: { '@id': 'https://dronehub.ge/#organization' },
       isBasedOn: 'https://example.com/report',
     });
-    expect(blocks.some((b) => b['@type'] === 'DiscussionForumPosting')).toBe(false);
+    expect(blocks.some((b) => b['@type'] === 'Article' || b['@type'] === 'DiscussionForumPosting')).toBe(false);
   });
 });
 
