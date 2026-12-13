@@ -82,6 +82,11 @@ interface PostSeo {
   image: string | null;
   author: string;
   authorId: string;
+  /** `news-agent` on news posts; with authorId, what makes a post a NewsArticle. */
+  source?: string;
+  type?: string;
+  /** The report a news post is based on (https only). */
+  sourceUrl?: string | null;
   createdAt: string | null;
   updatedAt: string | null;
   commentsCount: number | undefined;
@@ -238,7 +243,7 @@ const fetchPosts = async (): Promise<Map<string, PostSeo>> => {
   let pageToken = '';
   do {
     const params = new URLSearchParams({ pageSize: '300' });
-    for (const field of ['title', 'content', 'image', 'author', 'authorId', 'createdAt', 'commentsCount', 'category', 'subCategory']) {
+    for (const field of ['title', 'content', 'image', 'author', 'authorId', 'source', 'type', 'sourceUrl', 'createdAt', 'commentsCount', 'category', 'subCategory']) {
       params.append('mask.fieldPaths', field);
     }
     if (pageToken) params.set('pageToken', pageToken);
@@ -252,6 +257,7 @@ const fetchPosts = async (): Promise<Map<string, PostSeo>> => {
       if (!id) continue;
       const f = doc.fields ?? {};
       const image = f.image?.stringValue ?? '';
+      const sourceUrl = f.sourceUrl?.stringValue ?? '';
       const comments = Number(f.commentsCount?.integerValue);
       posts.set(id, {
         title: f.title?.stringValue?.trim() ?? '',
@@ -261,6 +267,9 @@ const fetchPosts = async (): Promise<Map<string, PostSeo>> => {
         image: image.startsWith('https://') ? image : null,
         author: f.author?.stringValue ?? '',
         authorId: f.authorId?.stringValue ?? '',
+        source: f.source?.stringValue ?? '',
+        type: f.type?.stringValue ?? '',
+        sourceUrl: sourceUrl.startsWith('https://') ? sourceUrl : null,
         createdAt: f.createdAt?.timestampValue ?? null,
         updatedAt: doc.updateTime ?? null,
         commentsCount: Number.isFinite(comments) ? comments : undefined,

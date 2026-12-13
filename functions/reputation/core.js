@@ -38,14 +38,10 @@ const EXCLUDED = new Set(CONFIG.excludedUids || []);
 const isExcluded = (uid) => EXCLUDED.has(uid);
 
 /**
- * A news-agent post: by author, `source` or `type` (config `newsPosts`). Its
- * ratings stay on the post but never count toward anyone's reputation.
+ * A news-agent post (see ../newsPost.js). Its ratings stay on the post but
+ * never count toward anyone's reputation.
  */
-const isNewsPost = (post) => Boolean(post) && (
-  (CONFIG.newsPosts.authorUids || []).includes(post.authorId)
-  || (CONFIG.newsPosts.sources || []).includes(post.source)
-  || (CONFIG.newsPosts.types || []).includes(post.type)
-);
+const { isNewsPost } = require('../newsPost');
 
 const ledgerRef = (db, kind, sourceId) => db.doc(`reputationLedger/${kind}_${sourceId}`);
 

@@ -5,10 +5,13 @@
  * postMeta (posts created since): one implementation, so a post's raw HTML
  * is the same whichever path served it.
  *
- * - `postJsonLd`: schema.org DiscussionForumPosting — headline, body, author,
- *   dates, image, comment count — which Google uses for forum/community
- *   result features. Before this, post pages carried only the site-wide
- *   Organization/WebSite graph.
+ * - `postJsonLd`: every post is a schema.org Article — headline, body,
+ *   author, dates, image, comment count, DroneHub Georgia as publisher. A
+ *   news-agent post (see newsPost.js) is a NewsArticle with an Organization
+ *   author and the original report as `isBasedOn`; a member's post is an
+ *   Article with a Person author. They used to be DiscussionForumPosting,
+ *   which Ahrefs' 2026-12-12 crawl listed as 350 article pages "missing
+ *   Article schema"; the owner chose Article for members' posts too.
  * - `bodyHtml`: an <h1> and the opening text, placed inside #root. The SPA
  *   mounts with createRoot (not hydrate), which replaces it on first render;
  *   until then crawlers that don't execute JS (Bing's first pass, AI crawlers,
@@ -21,7 +24,15 @@
  *   neighbours in time, so every post has incoming links from two sides.
  */
 
+const { isNewsPost } = require('./newsPost');
+
 const SITE = 'https://dronehub.ge';
+/**
+ * The site's Organization, by the `@id` index.html's graph declares on every
+ * page (which also carries its logo and address); name and url are repeated
+ * so the node reads on its own.
+ */
+const ORGANIZATION = { '@type': 'Organization', '@id': `${SITE}/#organization`, name: 'DroneHub Georgia', url: SITE };
 /** Labels for the crawlable link lists. Functions cannot import the SPA's translations. */
 const NAV_LABELS = {
   ka: { home: 'მთავარი', more: 'სხვა პოსტები', recent: 'ბოლო პოსტები', sections: 'განყოფილებები', author: 'ავტორის პროფილი', category: 'კატეგორია', inCategory: 'პოსტები ამ კატეგორიაში', byAuthor: 'ავტორის პოსტები' },
@@ -58,34 +69,47 @@ const isoOrNull = (value) => {
   return Number.isNaN(date.getTime()) ? null : date.toISOString();
 };
 
+const httpsOrNull = (value) => (typeof value === 'string' && /^https:\/\/\S+$/.test(value) ? value : null);
+
 /**
  * @param {object} post normalised post: { title, content, image, author, authorId,
- *   createdAt, updatedAt, commentsCount } — dates as Date or ISO strings.
+ *   source, type, sourceUrl, createdAt, updatedAt, commentsCount } — dates as
+ *   Date or ISO strings.
  * @param {string} id
  * @param {string} headline the title the page shows (already derived for untitled posts)
- * @returns {object} JSON-LD object
+ * @returns {object} JSON-LD object: NewsArticle for a news-agent post,
+ *   Article for a member's.
  */
 const postJsonLd = (post, id, headline) => {
   const url = `${SITE}/post/${encodeURIComponent(id)}`;
   const published = isoOrNull(post.createdAt);
   const modified = isoOrNull(post.updatedAt);
+  const news = isNewsPost(post);
+  const body = String(post.content || '').trim();
   const ld = {
     '@context': 'https://schema.org',
-    '@type': 'DiscussionForumPosting',
-    '@id': `${url}#posting`,
+    '@type': news ? 'NewsArticle' : 'Article',
+    '@id': `${url}#article`,
     url,
     mainEntityOfPage: url,
     headline: cut(headline, HEADLINE_MAX),
-    text: String(post.content || '').trim(),
+    articleBody: body,
     isPartOf: { '@id': `${SITE}/#website` },
+    publisher: { ...ORGANIZATION },
   };
   if (published) ld.datePublished = published;
   if (modified) ld.dateModified = modified;
-  if (post.author) {
-    ld.author = { '@type': 'Person', name: String(post.author) };
+  if (post.author || news) {
+    // The news desk is an organisation, not a person; its byline still names it.
+    ld.author = { '@type': news ? 'Organization' : 'Person', name: String(post.author || ORGANIZATION.name) };
     if (post.authorId) ld.author.url = `${SITE}/u/${encodeURIComponent(post.authorId)}`;
   }
-  if (typeof post.image === 'string' && /^https:\/\/\S+$/.test(post.image)) ld.image = [post.image];
+  if (news) {
+    const basedOn = httpsOrNull(post.sourceUrl);
+    if (basedOn) ld.isBasedOn = basedOn;
+  }
+  const image = httpsOrNull(post.image);
+  if (image) ld.image = [image];
   if (Number.isFinite(post.commentsCount)) {
     ld.interactionStatistic = {
       '@type': 'InteractionCounter',

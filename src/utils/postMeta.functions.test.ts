@@ -94,19 +94,38 @@ describe('renderPostShell', () => {
     expect(root).toContain('&lt;b&gt;bold&lt;/b&gt;');
   });
 
-  it('adds DiscussionForumPosting structured data', () => {
+  it('adds Article structured data', () => {
     const html = renderPostShell(template, 'abc123', {
       ...post, author: 'Dimitri', authorId: 'u1', createdAt: new Date('2026-03-20T20:05:26Z'), commentsCount: 3,
     });
     const blocks = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((m) => JSON.parse(m[1]));
-    const posting = blocks.find((b) => b['@type'] === 'DiscussionForumPosting');
+    const posting = blocks.find((b) => b['@type'] === 'Article');
     expect(posting).toMatchObject({
+      publisher: { '@id': 'https://dronehub.ge/#organization' },
       headline: 'ჩემი 5" freestyle build',
       url: 'https://dronehub.ge/post/abc123',
       datePublished: '2026-03-20T20:05:26.000Z',
       author: { '@type': 'Person', name: 'Dimitri', url: 'https://dronehub.ge/u/u1' },
       image: [post.image],
       interactionStatistic: { userInteractionCount: 3 },
+    });
+  });
+
+  it('adds NewsArticle structured data to a news-agent post created since the deploy', () => {
+    const html = renderPostShell(template, 'news1', {
+      ...post, author: 'DroneHub News', authorId: 'dronehub-news', source: 'news-agent',
+      sourceUrl: 'https://example.com/report', createdAt: new Date('2026-12-01T08:00:00Z'),
+      updatedAt: new Date('2026-12-01T09:00:00Z'),
+    });
+    const blocks = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((m) => JSON.parse(m[1]));
+    const article = blocks.find((b) => b['@type'] === 'NewsArticle');
+    expect(article).toMatchObject({
+      url: 'https://dronehub.ge/post/news1',
+      datePublished: '2026-12-01T08:00:00.000Z',
+      dateModified: '2026-12-01T09:00:00.000Z',
+      author: { '@type': 'Organization', name: 'DroneHub News' },
+      publisher: { '@type': 'Organization', '@id': 'https://dronehub.ge/#organization' },
+      isBasedOn: 'https://example.com/report',
     });
   });
 

@@ -94,9 +94,37 @@ describe('renderHead body', () => {
         },
       },
     });
-    expect(html).toContain('"@type":"DiscussionForumPosting"');
+    expect(html).toContain('"@type":"Article"');
+    expect(html).not.toContain('DiscussionForumPosting');
     expect(html).toContain('Dimitri · 2026-03-20');
     expect(html).toContain('<p>Body text</p>');
+  });
+
+  it('marks a news-agent post as a NewsArticle with a publisher', () => {
+    const html = renderHead(template, {
+      ...head,
+      post: {
+        id: 'news1',
+        data: {
+          title: 'T', content: 'Body text', image: 'https://example.com/a.jpg', author: 'DroneHub News',
+          authorId: 'dronehub-news', source: 'news-agent', sourceUrl: 'https://example.com/report',
+          createdAt: '2026-12-01T08:00:00.000Z', updatedAt: '2026-12-02T08:00:00.000Z', commentsCount: 0,
+        },
+      },
+    });
+    const blocks = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((m) => JSON.parse(m[1]));
+    const article = blocks.find((b) => b['@type'] === 'NewsArticle');
+    expect(article).toMatchObject({
+      headline: 'A "quoted" <title>',
+      datePublished: '2026-12-01T08:00:00.000Z',
+      dateModified: '2026-12-02T08:00:00.000Z',
+      mainEntityOfPage: 'https://dronehub.ge/post/news1',
+      image: ['https://example.com/a.jpg'],
+      author: { '@type': 'Organization', name: 'DroneHub News' },
+      publisher: { '@id': 'https://dronehub.ge/#organization' },
+      isBasedOn: 'https://example.com/report',
+    });
+    expect(blocks.some((b) => b['@type'] === 'Article' || b['@type'] === 'DiscussionForumPosting')).toBe(false);
   });
 });
 

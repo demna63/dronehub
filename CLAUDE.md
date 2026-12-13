@@ -52,6 +52,9 @@ does not exist yet.
   limits and mechanics; `scripts/sync-marketplace-policy.ts` — writes `config/marketplace`
 - `functions/postMeta.js` — per-post `<head>` for posts created since the last deploy, and a
   real 404 for unknown post ids
+- `functions/postSeo.js` — a post's raw-HTML body and JSON-LD, shared by the prerender and
+  `postMeta`: every post is an `Article` with DroneHub Georgia as publisher; news-agent posts
+  (`functions/newsPost.js`, config `newsPosts`) are `NewsArticle` with an Organization author
 - `functions/postsSitemap.js` — `/sitemap-posts.xml`, every post read live from Firestore
   (`postsSitemap` function, CDN-cached an hour), so posts published after a deploy are listed;
   `sitemap.xml` stays build-time and also feeds the prerender
