@@ -6,7 +6,13 @@ import { describe, expect, it } from 'vitest';
 import postMeta from '../../functions/postMeta.js';
 import { summarize as routeSummarize, pageTitle as routePageTitle } from './routeMeta';
 
-const { POST_ID, renderPostShell, templateHost, summarize, pageTitle, parsePostPath, shellPath } = postMeta as {
+const { POST_ID, NEIGHBOURS_EACH_SIDE, LATEST_LINKED, linkedPosts, renderPostShell, templateHost, summarize, pageTitle, parsePostPath, shellPath } = postMeta as {
+  NEIGHBOURS_EACH_SIDE: number;
+  LATEST_LINKED: number;
+  linkedPosts: (
+    lists: { newer?: Array<{ id: string }>; older?: Array<{ id: string }>; latest?: Array<{ id: string }> },
+    postId: string,
+  ) => Array<{ id: string }>;
   pageTitle: (title: string) => string;
   parsePostPath: (path: string) => { language: 'ka' | 'en'; postId: string };
   shellPath: (language: 'ka' | 'en') => string;
@@ -239,5 +245,49 @@ describe('renderPostShell links', () => {
   it('adds no links to a 404', () => {
     const html = renderPostShell(template, 'gone', null, { others: [{ id: 'xyz', title: 'Other' }] });
     expect(html).toContain('<div id="root"></div>');
+  });
+});
+
+describe('linkedPosts', () => {
+  const ids = (list: Array<{ id: string }>) => list.map((post) => post.id);
+  const p = (id: string) => ({ id });
+
+  it('lists newer neighbours newest first, then older, then latest, never the post itself or twice', () => {
+    const result = linkedPosts(
+      {
+        newer: [p('n1'), p('n2'), p('n3')],
+        older: [p('o1'), p('o2')],
+        latest: [p('n3'), p('self'), p('l1'), p('l2')],
+      },
+      'self',
+    );
+    expect(ids(result)).toEqual(['n3', 'n2', 'n1', 'o1', 'o2', 'l1', 'l2']);
+  });
+
+  it('caps the latest posts at LATEST_LINKED', () => {
+    const latest = Array.from({ length: LATEST_LINKED + 3 }, (_, i) => p(`l${i}`));
+    expect(linkedPosts({ latest }, 'self')).toHaveLength(LATEST_LINKED);
+  });
+
+  it('falls back to the latest posts when there are no neighbours', () => {
+    expect(ids(linkedPosts({ latest: [p('a'), p('b')] }, 'a'))).toEqual(['b']);
+  });
+
+  it('leaves no post since the deploy without an incoming link (Ahrefs orphans, 2026-12-17)', () => {
+    // 30 posts newest first; the first 20 were published after the deploy, so
+    // only the function renders them and only its links can reach them.
+    const all = Array.from({ length: 30 }, (_, i) => p(`post${String(i).padStart(2, '0')}`));
+    const sinceDeploy = all.slice(0, 20);
+    const incoming = new Map(all.map((post) => [post.id, 0]));
+    sinceDeploy.forEach((post, index) => {
+      const newer = all.slice(Math.max(0, index - NEIGHBOURS_EACH_SIDE), index).reverse();
+      const older = all.slice(index + 1, index + 1 + NEIGHBOURS_EACH_SIDE);
+      const latest = all.slice(0, LATEST_LINKED + 1);
+      for (const linked of linkedPosts({ newer, older, latest }, post.id)) {
+        incoming.set(linked.id, (incoming.get(linked.id) ?? 0) + 1);
+      }
+    });
+    const orphans = sinceDeploy.filter((post) => (incoming.get(post.id) ?? 0) === 0);
+    expect(ids(orphans)).toEqual([]);
   });
 });

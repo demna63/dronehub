@@ -114,6 +114,42 @@ const removeMeta = (html, key) => {
   return html.replace(pattern, '');
 };
 
+/** Posts on each side of a function-rendered post that it links to. */
+const NEIGHBOURS_EACH_SIDE = 3;
+/** Latest posts every function-rendered post also links to. */
+const LATEST_LINKED = 6;
+
+/**
+ * The "more posts" list of a post created since the last deploy.
+ *
+ * Its neighbours in time come first. Prerendered pages are frozen at build
+ * time, so they never link to a post published after the deploy; when such
+ * posts linked only to the few latest ones, every post older than those had
+ * no incoming internal link at all (Ahrefs' 2026-12-17 crawl: 7 orphan
+ * pages, all news posts from the two days after the Dec 14 deploy, a number
+ * that grows each day until the next deploy). Linking each post to the posts
+ * just before and after it chains every post since the deploy together, so
+ * each one is linked from its neighbours; the latest posts follow, so a
+ * crawler that lands on an old post still reaches the newest.
+ *
+ * @param {{ newer?: Array<{ id: string }>, older?: Array<{ id: string }>, latest?: Array<{ id: string }> }} lists
+ *   `newer` oldest first (as queried, ascending), `older` and `latest` newest first.
+ * @param {string} postId the post being rendered; never linked to itself.
+ * @returns {Array<{ id: string }>} newer neighbours, older neighbours (each newest first), then up to
+ *   LATEST_LINKED latest posts not already listed.
+ */
+const linkedPosts = ({ newer = [], older = [], latest = [] } = {}, postId = '') => {
+  const seen = new Set([postId]);
+  const take = (list) =>
+    list.filter((post) => {
+      if (!post || !post.id || seen.has(post.id)) return false;
+      seen.add(post.id);
+      return true;
+    });
+  const around = [...take([...newer].reverse()), ...take(older)];
+  return [...around, ...take(latest).slice(0, LATEST_LINKED)];
+};
+
 /**
  * @param {string} template index.html as served by Hosting.
  * @param {string} postId
@@ -193,4 +229,4 @@ const renderPostShell = (template, postId, post, { others = [], language = 'ka' 
   return html;
 };
 
-module.exports = { POST_ID, renderPostShell, templateHost, escapeHtml, summarize, pageTitle, parsePostPath, shellPath };
+module.exports = { POST_ID, NEIGHBOURS_EACH_SIDE, LATEST_LINKED, linkedPosts, renderPostShell, templateHost, escapeHtml, summarize, pageTitle, parsePostPath, shellPath };
