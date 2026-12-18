@@ -51,7 +51,9 @@ does not exist yet.
   `src/config/marketplaceReview.ts` — how it is applied; `functions/config/marketplace.json` —
   limits and mechanics; `scripts/sync-marketplace-policy.ts` — writes `config/marketplace`
 - `functions/postMeta.js` — per-post `<head>` for posts created since the last deploy, and a
-  real 404 for unknown post ids
+  real 404 for unknown post ids; such a post links to its 3 neighbours on each side in time plus the
+  latest posts (`linkedPosts`), because prerendered pages never link to posts newer than the
+  build — linking only the latest left the rest orphaned until the next deploy
 - `functions/postSeo.js` — a post's raw-HTML body and JSON-LD, shared by the prerender and
   `postMeta`: every post is an `Article` with DroneHub Georgia as publisher; news-agent posts
   (`functions/newsPost.js`, config `newsPosts`) are `NewsArticle` with an Organization author

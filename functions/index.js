@@ -5,7 +5,7 @@ const { defineSecret } = require('firebase-functions/params');
 const { GoogleGenAI } = require('@google/genai');
 const { initializeApp } = require('firebase-admin/app');
 const { getFirestore, FieldValue } = require('firebase-admin/firestore');
-const { POST_ID, renderPostShell, templateHost, parsePostPath, shellPath } = require('./postMeta');
+const { POST_ID, NEIGHBOURS_EACH_SIDE, LATEST_LINKED, linkedPosts, renderPostShell, templateHost, parsePostPath, shellPath } = require('./postMeta');
 const { renderPostsSitemap } = require('./postsSitemap');
 const learn = require('./reputation/learn');
 const fly = require('./reputation/fly');
@@ -518,28 +518,31 @@ const fetchShell = async (host, language) => {
   return res.text();
 };
 
-/** Posts a function-rendered post links to; one extra so the post itself can be skipped. */
-const RECENT_POSTS_LINKED = 7;
-
 /**
- * Latest posts as `{ id, title, content }` for the crawlable "more posts"
- * list. Best effort: a failed query only costs the links, never the page.
+ * Posts a function-rendered post links to (see `linkedPosts` in postMeta.js):
+ * its neighbours in time, then the latest posts. Best effort: a failed query
+ * only costs its links, never the page.
  */
-const recentPosts = async () => {
-  try {
-    const snap = await db
-      .collection('posts')
-      .orderBy('createdAt', 'desc')
-      .limit(RECENT_POSTS_LINKED)
-      .select('title', 'content')
-      .get();
-    return snap.docs
-      .map((doc) => ({ id: doc.id, title: doc.get('title'), content: doc.get('content') }))
-      .filter((post) => String(post.title || '').trim() || String(post.content || '').trim());
-  } catch (error) {
-    console.error('postMeta: recent posts query failed', error);
-    return [];
-  }
+const postsToLink = async (postId, createdAt) => {
+  const query = async (build, label) => {
+    try {
+      const snap = await build(db.collection('posts')).select('title', 'content').get();
+      return snap.docs
+        .map((doc) => ({ id: doc.id, title: doc.get('title'), content: doc.get('content') }))
+        .filter((post) => String(post.title || '').trim() || String(post.content || '').trim());
+    } catch (error) {
+      console.error(`postMeta: ${label} posts query failed`, error);
+      return [];
+    }
+  };
+  const hasDate = createdAt != null && createdAt !== '';
+  const [newer, older, latest] = await Promise.all([
+    hasDate ? query((posts) => posts.where('createdAt', '>', createdAt).orderBy('createdAt', 'asc').limit(NEIGHBOURS_EACH_SIDE), 'newer') : [],
+    hasDate ? query((posts) => posts.where('createdAt', '<', createdAt).orderBy('createdAt', 'desc').limit(NEIGHBOURS_EACH_SIDE), 'older') : [],
+    // One extra, so the post itself can be skipped.
+    query((posts) => posts.orderBy('createdAt', 'desc').limit(LATEST_LINKED + 1), 'latest'),
+  ]);
+  return linkedPosts({ newer, older, latest }, postId);
 };
 
 exports.postMeta = onRequest({ region: FIRESTORE_REGION, maxInstances: 10 }, async (req, res) => {
@@ -589,7 +592,7 @@ exports.postMeta = onRequest({ region: FIRESTORE_REGION, maxInstances: 10 }, asy
     return;
   }
   const data = snapshot.data();
-  const others = await recentPosts();
+  const others = await postsToLink(postId, data.createdAt);
   res.status(200).send(renderPostShell(template, postId, {
     ...data,
     // Timestamps -> Dates for the structured data; updateTime is the document's.
