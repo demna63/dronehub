@@ -200,8 +200,35 @@
         }
       })();
     </script>
+    <style>
+      /*
+        Boot splash. The prerendered text in #root is for crawlers and for a visitor whose
+        JS never arrives; a person on a slow connection should see the brand while the app
+        loads. src/bootSplash.ts removes it on mount. If JS has not mounted after 10 s
+        (or is off), the CSS fade below uncovers the prerendered text anyway.
+      */
+      #dhg-splash {
+        position: fixed; inset: 0; z-index: 2147483647;
+        display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px;
+        background: #020617;
+        animation: dhg-splash-out 0.3s ease 10s forwards;
+        transition: opacity 0.25s ease;
+      }
+      #dhg-splash.dhg-splash-done { opacity: 0; pointer-events: none; }
+      #dhg-splash img { width: 72px; height: 72px; }
+      #dhg-splash .dhg-spinner {
+        width: 28px; height: 28px; border-radius: 50%;
+        border: 3px solid rgba(148, 163, 184, 0.25); border-top-color: #38bdf8;
+        animation: dhg-spin 0.8s linear infinite;
+      }
+      @keyframes dhg-spin { to { transform: rotate(360deg); } }
+      @keyframes dhg-splash-out { to { opacity: 0; visibility: hidden; pointer-events: none; } }
+      @media (prefers-reduced-motion: reduce) { #dhg-splash .dhg-spinner { animation-duration: 2.4s; } }
+    </style>
+    <noscript><style>#dhg-splash { display: none; }</style></noscript>
   </head>
   <body>
+    <div id="dhg-splash" aria-hidden="true"><img src="/icon.svg" alt="" width="72" height="72" /><span class="dhg-spinner"></span></div>
     <div id="root"></div>
     <script type="module" src="/src/index.tsx"></script>
   </body>
