@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom/client';
 import App from './App';
 import './index.css';
 import { registerServiceWorker } from './serviceWorker';
+import { hideBootSplash } from './bootSplash';
 import { LocaleRouter } from './routes/LocaleRouter';
 import { ToastProvider } from './contexts/ToastContext';
 
@@ -27,3 +28,5 @@ root.render(
     </LocaleRouter>
   </React.StrictMode>
 );
+
+hideBootSplash();
