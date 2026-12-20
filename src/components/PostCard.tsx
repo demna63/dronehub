@@ -11,6 +11,7 @@ import { usePostEdit } from '../hooks/usePostEdit';
 import { usePostComments } from '../hooks/usePostComments';
 import { isUserAdmin } from '../utils/authUtils';
 import CommentBody from './CommentBody';
+import LinkifiedText from './LinkifiedText';
 import Avatar from './Avatar';
 import { COMMENT_MAX_LENGTH } from '../constants/limits';
 import { useLanguage } from '../contexts/useLanguage';
@@ -211,7 +212,7 @@ const PostCard: React.FC<PostCardProps> = ({
             </div>
           </div>
         ) : (
-          shown.content && <p className="whitespace-pre-wrap text-[15px] leading-relaxed text-ink-2">{shown.content}</p>
+          shown.content && <p className="whitespace-pre-wrap break-words text-[15px] leading-relaxed text-ink-2"><LinkifiedText text={shown.content} /></p>
         )}
 
         {post.image && !isEditing && (
