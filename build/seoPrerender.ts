@@ -345,11 +345,14 @@ const safeDecode = (segment: string): string => {
 };
 
 /**
- * A category page (`/category/:id`, both languages): the feed filtered to one
- * category. Without a prerendered file Hosting served the empty app shell,
- * which crawlers read as a page with no <h1> and no content.
+ * A category page (`/category/:id`): the feed filtered to one category.
+ * Without a prerendered file Hosting served the empty app shell, which
+ * crawlers read as a page with no <h1> and no content. Its body is a list of
+ * posts in their authors' language, so it is Georgian only, like a profile:
+ * `/en/category/:id` is left to the app shell, whose canonical points here.
  */
-const categoryHead = (route: string, id: string, language: Language, links: LinkContext): PageHead => {
+const categoryHead = (route: string, id: string, language: Language, links: LinkContext): PageHead | null => {
+  if (language !== DEFAULT_LANGUAGE) return null;
   const t = translatorFor(language);
   const heading = postCategoryLabel({ category: id }, t) ?? id;
   const meta = resolveRouteMeta(route, t, { title: heading, description: `${heading} — ${NAV_LABELS[language].inCategory}` }, language);

@@ -112,7 +112,7 @@ the build. CI runs `lint` and `test` on every PR.
   (`src/routes/LocaleRouter.tsx`) derives both the language and the router basename from one
   location, so `<Link to="/x">` / `navigate('/x')` stay in the active language untouched — never
   hardcode `/en`. Raw `window.location.pathname` carries the prefix: pass it through
-  `stripLocale()` (`src/utils/locale.ts`). `/post/*` and `/u/*` are user content: one Georgian
+  `stripLocale()` (`src/utils/locale.ts`). `/post/*`, `/u/*` and `/category/*` are user content: one Georgian
   canonical, no hreflang (`hasLanguageAlternates` in `routeMeta.ts`). Every other route is
   prerendered in both languages with reciprocal hreflang; `firebase.json` has a second shell
   rewrite (`/app-shell-en.html`) and `/en/post/**` → `postMeta`.

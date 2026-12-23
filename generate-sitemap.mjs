@@ -103,12 +103,15 @@ async function generateSitemap() {
   }
 
   // Posts are user content in their author's language: one URL each, no
-  // alternates (see hasLanguageAlternates in src/utils/routeMeta.ts).
-  // Categories are interface pages (both languages); a profile is user
-  // content with one, Georgian, URL like a post.
-  const categoryPages = [...categories].sort().flatMap((category) =>
-    localized({ url: `/category/${encodeURIComponent(category)}`, changefreq: 'daily', priority: 0.7 }),
-  );
+  // alternates (see hasLanguageAlternates in src/utils/routeMeta.ts). A
+  // category page is a list of those posts and a profile is user content, so
+  // both have one, Georgian, URL like a post. Listing /en/category/* made
+  // Google fold each English copy into the Georgian one.
+  const categoryPages = [...categories].sort().map((category) => ({
+    url: `/category/${encodeURIComponent(category)}`,
+    changefreq: 'daily',
+    priority: 0.7,
+  }));
   const authorPages = [...authors].sort().map((authorId) => ({
     url: `/u/${encodeURIComponent(authorId)}`,
     changefreq: 'weekly',
