@@ -112,7 +112,10 @@ describe('languages', () => {
   it('keeps one Georgian canonical for user content from either language', () => {
     expect(hasLanguageAlternates('/en/post/abc')).toBe(false);
     expect(hasLanguageAlternates('/u/abc')).toBe(false);
+    expect(hasLanguageAlternates('/en/category/news')).toBe(false);
     expect(canonicalUrl('/post/abc', 'en')).toBe('https://dronehub.ge/post/abc');
+    expect(canonicalUrl('/en/category/news', 'en')).toBe('https://dronehub.ge/category/news');
+    expect(languageAlternates('/category/news')).toEqual([]);
     expect(languageAlternates('/en/post/abc')).toEqual([]);
   });
 

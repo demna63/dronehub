@@ -130,13 +130,19 @@ export const canonicalPath = (pathname: string): string => {
 };
 
 /**
- * Routes whose body is user content — a post, a profile — written in whatever
- * language its author used. The English interface around it does not make a
- * second document, so these keep one URL: the Georgian one is canonical from
- * either language, and they carry no hreflang alternates (Google treats an
- * untranslated "alternate" as a duplicate, not a translation).
+ * Routes whose body is user content — a post, a profile, a category's list of
+ * posts — written in whatever language its author used. The English interface
+ * around it does not make a second document, so these keep one URL: the
+ * Georgian one is canonical from either language, and they carry no hreflang
+ * alternates (Google treats an untranslated "alternate" as a duplicate, not a
+ * translation).
+ *
+ * Category pages were once listed in both languages. `/en/category/news` was
+ * the same Georgian post titles as `/category/news`, so Search Console kept
+ * reporting the English one as "Duplicate, Google chose different canonical
+ * than user".
  */
-const SINGLE_LANGUAGE_ROUTE = /^\/(?:post|u|spots|builds|questions|market\/listing|inbox)\//;
+const SINGLE_LANGUAGE_ROUTE = /^\/(?:post|u|category|spots|builds|questions|market\/listing|inbox)\//;
 
 /** True for interface pages that exist once per language. */
 export const hasLanguageAlternates = (pathname: string): boolean =>

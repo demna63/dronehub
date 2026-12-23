@@ -200,7 +200,8 @@ const postNav = (post, others, language = 'ka') => {
   const category = String((post && (post.subCategory || post.category)) || '').trim();
   const authorId = String((post && post.authorId) || '').trim();
   const site = [{ href: prefix || '/', text: labels.home }];
-  if (category) site.push({ href: `${prefix}/category/${encodeURIComponent(category)}`, text: `${labels.category}: ${category}` });
+  // A category page, like a profile, has one Georgian URL (hasLanguageAlternates).
+  if (category) site.push({ href: `/category/${encodeURIComponent(category)}`, text: `${labels.category}: ${category}` });
   if (authorId) site.push({ href: `/u/${encodeURIComponent(authorId)}`, text: labels.author });
   return [
     { label: labels.sections, links: site },

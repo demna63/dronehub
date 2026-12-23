@@ -237,6 +237,13 @@ describe('renderPostShell links', () => {
     expect(root).not.toContain('/post/abc123"');
   });
 
+  it('links the Georgian category page from an English post', () => {
+    const html = renderPostShell(template, 'abc123', post, { language: 'en' });
+    const root = html.slice(html.indexOf('<div id="root">'));
+    expect(root).toContain('<a href="/category/news" ');
+    expect(root).not.toContain('/en/category/');
+  });
+
   it('still links home when there are no recent posts', () => {
     const html = renderPostShell(template, 'abc123', { title: 'T', content: 'Body' });
     expect(html.slice(html.indexOf('<div id="root">'))).toContain('<a href="/" ');

@@ -238,16 +238,17 @@ describe('category and author pages', () => {
     const html = render('/category/news');
     expect(root(html)).toMatch(/<h1[^>]*>სიახლე<\/h1>/);
     expect(html).toContain('<link rel="canonical" href="https://dronehub.ge/category/news" />');
-    expect(html).toContain('hreflang="en" href="https://dronehub.ge/en/category/news"');
     expect(root(html)).toContain('<a href="/post/n1"');
     expect(root(html)).toContain('<a href="/post/n2"');
     expect(root(html)).not.toContain('/post/f1"');
   });
 
-  it('renders the English category page in English', () => {
-    const html = render('/en/category/news');
-    expect(html).toContain('<html lang="en">');
-    expect(root(html)).toMatch(/<h1[^>]*>News<\/h1>/);
+  it('keeps a category page Georgian only: no hreflang, no English copy', () => {
+    // The English copy listed the same Georgian posts, and Google reported it
+    // as "Duplicate, Google chose different canonical than user".
+    expect(render('/category/news')).not.toContain('hreflang=');
+    expect(headFor('/en/category/news', posts, links)).toBeNull();
+    expect(prerenderPaths(['/category/news'])).toEqual(['/category/news']);
   });
 
   it('keeps an unknown category id as its heading', () => {
