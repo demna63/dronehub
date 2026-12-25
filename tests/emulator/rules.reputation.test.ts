@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
 import { assertFails, assertSucceeds, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
+import { serverTimestamp } from 'firebase/firestore';
 import { createRulesEnv, seed } from './rulesEnv';
 
 let env: RulesTestEnvironment;
@@ -20,6 +21,8 @@ const profile = (uid: string, extra: Record<string, unknown> = {}) => ({
 const listing = (authorId: string) => ({
   authorId, title: 'Mavic 3', content: 'used', category: 'marketplace',
   telemetryScore: 50, telemetry: { utility: 0, skill: 0, vision: 0, count: 0 },
+  // What the app writes; the posts create rule pins it to request.time.
+  createdAt: serverTimestamp(),
 });
 
 // =============================================================================
