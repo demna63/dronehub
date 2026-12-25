@@ -2,8 +2,16 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    // An anonymous (demo) sign-in is not an account: it costs nothing to make
+    // a thousand of them, so every per-uid limit, quota and "three reports
+    // hide a listing" threshold would be meaningless if one counted. The demo
+    // button is off in production, but the Anonymous provider can be called
+    // straight from the SDK with the public web config, so the rules — not
+    // the UI — have to refuse it. `get` keeps tokens without a `firebase`
+    // claim (Admin SDK, emulator mocks) working.
     function isAuthenticated() {
-      return request.auth != null;
+      return request.auth != null
+        && request.auth.token.get('firebase', {}).get('sign_in_provider', '') != 'anonymous';
     }
 
     function isOwner(userId) {
@@ -84,11 +92,19 @@ service cloud.firestore {
     // profile as a moderator. Nothing trusted the field yet; reputation code
     // would have. Moderation rights come from the `moderator` custom claim,
     // which only the Admin SDK can set — never from a field the client writes.
+    // Allowlisted, like update: a denylist missed `isVerified` and `isBanned`,
+    // so a new account could create itself with the verified badge.
+    // `isAdmin`/`role`/`reputation` stay allowed only at their neutral values,
+    // because initializeUserProfile writes them.
     function isValidProfileCreate() {
-      return request.resource.data.isAdmin == false
+      return request.resource.data.keys().hasOnly(
+          ['id', 'isAdmin', 'role', 'reputation', 'createdAt'].concat(allowedProfileFields()))
+        && request.resource.data.isAdmin == false
         && request.resource.data.role == 'pilot'
         && request.resource.data.reputation == 0
-        && !request.resource.data.keys().hasAny(['stats', 'trustLevel', 'restricted', 'restrictedReason', 'phoneVerified', 'phoneVerifiedAt'])
+        && request.resource.data.get('id', request.auth.uid) == request.auth.uid
+        && (!('createdAt' in request.resource.data) || request.resource.data.createdAt == request.time)
+        && withinSize('name', 100)
         && profileReputationFieldsOk();
     }
 
@@ -145,16 +161,30 @@ service cloud.firestore {
           && request.resource.data[field].hasOnly(allowed));
     }
 
+    // A photo is rendered as `<a href>` and `<img src>`; anything but an
+    // https URL (`javascript:`, `data:`) would run or embed whatever it holds.
+    function photoUrlOk(p) {
+      return p is string && p.size() <= 2000 && p.matches('https://[^\\s]+');
+    }
+
+    // Rules have no loops: each index is checked on its own.
+    function photoListOk(photos, max) {
+      return photos is list && photos.size() <= max
+        && (photos.size() < 1 || photoUrlOk(photos[0]))
+        && (photos.size() < 2 || photoUrlOk(photos[1]))
+        && (photos.size() < 3 || photoUrlOk(photos[2]))
+        && (photos.size() < 4 || photoUrlOk(photos[3]))
+        && (photos.size() < 5 || photoUrlOk(photos[4]))
+        && (photos.size() < 6 || photoUrlOk(photos[5]))
+        && (photos.size() < 7 || photoUrlOk(photos[6]))
+        && (photos.size() < 8 || photoUrlOk(photos[7]))
+        && (photos.size() < 9 || photoUrlOk(photos[8]))
+        && (photos.size() < 10 || photoUrlOk(photos[9]));
+    }
+
     function photosOk() {
       let d = request.resource.data;
-      return !('photos' in d)
-        || (d.photos is list && d.photos.size() <= 6
-          && (d.photos.size() < 1 || (d.photos[0] is string && d.photos[0].size() <= 2000))
-          && (d.photos.size() < 2 || (d.photos[1] is string && d.photos[1].size() <= 2000))
-          && (d.photos.size() < 3 || (d.photos[2] is string && d.photos[2].size() <= 2000))
-          && (d.photos.size() < 4 || (d.photos[3] is string && d.photos[3].size() <= 2000))
-          && (d.photos.size() < 5 || (d.photos[4] is string && d.photos[4].size() <= 2000))
-          && (d.photos.size() < 6 || (d.photos[5] is string && d.photos[5].size() <= 2000)));
+      return !('photos' in d) || photoListOk(d.photos, 6);
     }
 
     function spotFlagOk(field) {
@@ -294,7 +324,20 @@ service cloud.firestore {
         && request.resource.data.telemetry.utility == 0
         && request.resource.data.telemetry.skill == 0
         && request.resource.data.telemetry.vision == 0
-        && request.resource.data.telemetry.count == 0;
+        && request.resource.data.telemetry.count == 0
+        // A future (or non-timestamp) createdAt would pin the post to the top
+        // of the newest feed for good, and the update allowlist could never
+        // correct it. The app writes serverTimestamp(), which is request.time.
+        && request.resource.data.createdAt == request.time
+        // `source`/`type` mark news-agent posts (config newsPosts), which the
+        // SEO renders as a NewsArticle by the DroneHub Georgia organisation;
+        // the agent writes through the Admin SDK, so no client needs them.
+        && !request.resource.data.keys().hasAny(['source', 'type'])
+        // Counters start at zero; the triggers and callables own them after.
+        && request.resource.data.get('likes', 0) == 0
+        && request.resource.data.get('views', 0) == 0
+        && request.resource.data.get('votes', 0) == 0
+        && request.resource.data.get('commentsCount', 0) == 0;
       // `telemetry`/`telemetryScore` are written ONLY by the ratePost Cloud
       // Function (admin credentials bypass these rules). Allowing clients to
       // write them meant any signed-in user could set utility to 999999 with a
@@ -472,7 +515,7 @@ service cloud.firestore {
         && (!('discipline' in d) || d.discipline in disciplineIds())
         && d.visibility in ['public', 'unlisted']
         && d.status in ['draft', 'published']
-        && (!('photos' in d) || (d.photos is list && d.photos.size() <= 10))
+        && (!('photos' in d) || photoListOk(d.photos, 10))
         && (!('parts' in d) || (d.parts is list && d.parts.size() <= 40))
         && (!('tunes' in d) || (d.tunes is list && d.tunes.size() <= 10))
         && (!('spec' in d) || (d.spec is map && d.spec.v == 1

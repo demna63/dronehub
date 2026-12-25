@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { signInWithGoogle, signInWithDemo, registerWithEmail, loginWithEmail } from '../lib/firebase';
 import { isDemoAuthEnabled } from '../utils/authUtils';
+import { PROFILE_NAME_MAX_LENGTH } from '../constants/limits';
 import { Mail, Lock, User as UserIcon, LogIn, Chrome } from 'lucide-react';
 import Modal from './Modal';
 import { useLanguage } from '../contexts/useLanguage';
@@ -140,6 +141,7 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
                         id="auth-name"         // შესწორება: id
                         autoComplete="name"    // შესწორება: autocomplete
                         required
+                        maxLength={PROFILE_NAME_MAX_LENGTH}
                         value={name}
                         onChange={(e) => setName(e.target.value)}
                         className="w-full bg-bg border border-white/10 rounded-[10px] py-3 pl-10 pr-4 text-ink-2 focus:border-accent/50 focus:outline-none transition-colors"

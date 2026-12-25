@@ -26,6 +26,7 @@ const { getStorage } = require('firebase-admin/storage');
 const { getAuth } = require('firebase-admin/auth');
 const { onSchedule } = require('firebase-functions/v2/scheduler');
 const { TELEMETRY, clampRating, applyRating } = require('./rating');
+const { accountUid } = require('./accountUid');
 
 initializeApp();
 const db = getFirestore();
@@ -142,7 +143,8 @@ exports.geminiProxy = onCall(
       throw new HttpsError('invalid-argument', 'Missing action.');
     }
 
-    if (!request.auth) {
+    const uid = accountUid(request);
+    if (!uid) {
       throw new HttpsError('unauthenticated', 'შესასვლელად გაიარე ავტორიზაცია.');
     }
 
@@ -151,7 +153,7 @@ exports.geminiProxy = onCall(
       throw new HttpsError('invalid-argument', `Unknown action: ${action}`);
     }
 
-    await assertGeminiQuota(request.auth.uid);
+    await assertGeminiQuota(uid);
 
     const ai = getGemini(geminiApiKey.value());
     const langLabel = payload.language === 'en' ? 'English' : 'Georgian';
@@ -205,7 +207,7 @@ exports.geminiProxy = onCall(
 // it, yet every create returns 409 "already exists". A stuck name is cheaper to
 // abandon than to fight; keep this name and do not resurrect the old one.
 exports.ratePostV2 = onCall({ region: 'us-central1', cors: true }, async (request) => {
-  const uid = request.auth && request.auth.uid;
+  const uid = accountUid(request);
   if (!uid) {
     throw new HttpsError('unauthenticated', 'Sign in to rate a post.');
   }
@@ -282,7 +284,7 @@ exports.onLearnBuildWritten = onDocumentWritten({ document: 'builds/{buildId}', 
 // TRADE — deals (functions/trade/dealMachine.js + deals.js)
 // =============================================================================
 exports.dealAction = onCall({ region: 'us-central1', cors: true }, (request) => {
-  const uid = request.auth && request.auth.uid;
+  const uid = accountUid(request);
   if (!uid) throw new HttpsError('unauthenticated', 'Sign in.');
   const { action, listingId, dealId } = request.data || {};
   if (typeof action !== 'string') throw new HttpsError('invalid-argument', 'action is required.');
@@ -291,7 +293,7 @@ exports.dealAction = onCall({ region: 'us-central1', cors: true }, (request) => 
 
 // TRADE — listings (functions/trade/listings.js). Clients never write listings.
 exports.saveListing = onCall({ region: 'us-central1', cors: true }, (request) => {
-  const uid = request.auth && request.auth.uid;
+  const uid = accountUid(request);
   if (!uid) throw new HttpsError('unauthenticated', 'Sign in.');
   const { listingId, fields, declaration } = request.data || {};
   if (listingId !== undefined && listingId !== null && (typeof listingId !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(listingId))) {
@@ -301,7 +303,7 @@ exports.saveListing = onCall({ region: 'us-central1', cors: true }, (request) =>
 });
 
 exports.listingAction = onCall({ region: 'us-central1', cors: true }, (request) => {
-  const uid = request.auth && request.auth.uid;
+  const uid = accountUid(request);
   if (!uid) throw new HttpsError('unauthenticated', 'Sign in.');
   const { listingId, action } = request.data || {};
   if (typeof listingId !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(listingId)) throw new HttpsError('invalid-argument', 'bad-listingId');
@@ -316,7 +318,7 @@ exports.onListingPhotoUploaded = onObjectFinalized({ memory: '1GiB', timeoutSeco
 });
 
 exports.removeListingPhoto = onCall({ region: 'us-central1', cors: true }, (request) => {
-  const uid = request.auth && request.auth.uid;
+  const uid = accountUid(request);
   if (!uid) throw new HttpsError('unauthenticated', 'Sign in.');
   const { listingId, index } = request.data || {};
   if (typeof listingId !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(listingId)) throw new HttpsError('invalid-argument', 'bad-listingId');
@@ -325,7 +327,7 @@ exports.removeListingPhoto = onCall({ region: 'us-central1', cors: true }, (requ
 
 // Threads (functions/trade/threads.js)
 exports.startThread = onCall({ region: 'us-central1', cors: true }, (request) => {
-  const uid = request.auth && request.auth.uid;
+  const uid = accountUid(request);
   if (!uid) throw new HttpsError('unauthenticated', 'Sign in.');
   const { listingId, body } = request.data || {};
   return threads.startThread(db, { uid, listingId, body });
@@ -341,7 +343,7 @@ exports.onReportCreated = onDocumentCreated({ document: 'reports/{reportId}', re
   reports.onReportCreated(db, event.params.reportId));
 
 exports.moderateListing = onCall({ region: 'us-central1', cors: true }, (request) => {
-  const uid = request.auth && request.auth.uid;
+  const uid = accountUid(request);
   if (!uid) throw new HttpsError('unauthenticated', 'Sign in.');
   const { listingId, action } = request.data || {};
   if (typeof listingId !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(listingId)) throw new HttpsError('invalid-argument', 'bad-listingId');
@@ -357,7 +359,7 @@ exports.expireListings = onSchedule(
 // LEARN — Q&A (functions/reputation/qa.js)
 // =============================================================================
 exports.acceptAnswer = onCall({ region: 'us-central1', cors: true }, (request) => {
-  const uid = request.auth && request.auth.uid;
+  const uid = accountUid(request);
   if (!uid) throw new HttpsError('unauthenticated', 'Sign in.');
   const { questionId, answerId } = request.data || {};
   return qa.acceptAnswer(db, {
@@ -368,7 +370,7 @@ exports.acceptAnswer = onCall({ region: 'us-central1', cors: true }, (request) =
 });
 
 exports.voteAnswer = onCall({ region: 'us-central1', cors: true }, (request) => {
-  const uid = request.auth && request.auth.uid;
+  const uid = accountUid(request);
   if (!uid) throw new HttpsError('unauthenticated', 'Sign in.');
   const { questionId, answerId, value } = request.data || {};
   return qa.voteAnswer(db, {
@@ -397,7 +399,7 @@ const assertEventId = (value) => {
 
 /** A pilot checks in at the event's spot, inside the event's time window. */
 exports.checkInToEvent = onCall({ region: 'us-central1', cors: true }, (request) => {
-  const uid = request.auth && request.auth.uid;
+  const uid = accountUid(request);
   if (!uid) throw new HttpsError('unauthenticated', 'Sign in to check in.');
   const { eventId, lat, lng } = request.data || {};
   return fly.checkIn(db, {
@@ -413,7 +415,7 @@ exports.checkInToEvent = onCall({ region: 'us-central1', cors: true }, (request)
 // RSVP with capacity and waitlist (functions/fly/rsvp.js). The client never
 // writes rsvps/*: the transaction is what keeps `going` ≤ capacity.
 exports.rsvpToEvent = onCall({ region: 'us-central1', cors: true }, (request) => {
-  const uid = request.auth && request.auth.uid;
+  const uid = accountUid(request);
   if (!uid) throw new HttpsError('unauthenticated', 'Sign in to RSVP.');
   const { eventId, going } = request.data || {};
   if (typeof going !== 'boolean') throw new HttpsError('invalid-argument', 'going must be a boolean.');
@@ -421,7 +423,7 @@ exports.rsvpToEvent = onCall({ region: 'us-central1', cors: true }, (request) =>
 });
 
 exports.confirmAttendance = onCall({ region: 'us-central1', cors: true }, (request) => {
-  const uid = request.auth && request.auth.uid;
+  const uid = accountUid(request);
   if (!uid) throw new HttpsError('unauthenticated', 'Sign in to confirm attendance.');
   const { eventId, attendeeUid } = request.data || {};
   if (typeof attendeeUid !== 'string' || !attendeeUid || attendeeUid.length > 128 || attendeeUid.includes('/')) {
@@ -439,7 +441,7 @@ exports.onSpotWritten = onDocumentWritten({ document: 'spots/{spotId}', region: 
 // the rest after the check-in window. Either way `eventsHosted` moves only for a
 // completed flight with enough verified check-ins (functions/reputation/fly.js).
 exports.completeEvent = onCall({ region: 'us-central1', cors: true }, (request) => {
-  const uid = request.auth && request.auth.uid;
+  const uid = accountUid(request);
   if (!uid) throw new HttpsError('unauthenticated', 'Sign in.');
   const { eventId } = request.data || {};
   return fly.completeEvent(db, { eventId: assertEventId(eventId), callerUid: uid });
@@ -470,7 +472,7 @@ exports.onReviewCreated = onDocumentCreated({ document: 'reviews/{reviewId}', re
 // TRUST LEVEL 1 — verified phone (functions/reputation/phone.js)
 // =============================================================================
 exports.confirmPhoneVerification = onCall({ region: 'us-central1', cors: true }, (request) => {
-  const uid = request.auth && request.auth.uid;
+  const uid = accountUid(request);
   if (!uid) throw new HttpsError('unauthenticated', 'Sign in.');
   return phone.confirmPhoneVerification(db, getAuth(), uid);
 });
@@ -479,7 +481,7 @@ exports.confirmPhoneVerification = onCall({ region: 'us-central1', cors: true },
 // MODERATION (functions/reputation/moderation.js)
 // =============================================================================
 exports.moderateUser = onCall({ region: 'us-central1', cors: true }, (request) => {
-  const uid = request.auth && request.auth.uid;
+  const uid = accountUid(request);
   if (!uid) throw new HttpsError('unauthenticated', 'Sign in.');
   const { action, targetUid, reason } = request.data || {};
   return moderation.moderate(db, {
@@ -661,7 +663,7 @@ const sameFacets = (a, b) =>
  * counts it returns are what the real run will do.
  */
 exports.backfillPosts = onCall({ region: 'us-central1', cors: true }, async (request) => {
-  const uid = request.auth && request.auth.uid;
+  const uid = accountUid(request);
   if (!uid) throw new HttpsError('unauthenticated', 'Sign in first.');
 
   const caller = await db.doc(`users/${uid}`).get();

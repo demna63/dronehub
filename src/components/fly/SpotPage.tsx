@@ -16,6 +16,7 @@ import { usePilotNames } from '../../hooks/usePilotNames';
 import { deleteSpot, getSpot } from '../../services/spotsService';
 import { listSpotEvents } from '../../services/eventsService';
 import { formatEventTime } from '../../utils/tbilisiTime';
+import { safePhotoUrls } from '../../utils/safeUrl';
 import type { FlightEvent, FlySpot, User } from '../../types';
 
 const CHIP = 'rounded-full border border-white/10 px-2.5 py-0.5 text-xs font-bold text-ink-2';
@@ -91,9 +92,9 @@ const SpotPage: React.FC<SpotPageProps> = ({ currentUser, onLoginRequest }) => {
         </p>
       </header>
 
-      {(spot.photos ?? []).length > 0 && (
+      {safePhotoUrls(spot.photos).length > 0 && (
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-          {(spot.photos ?? []).map((url) => (
+          {safePhotoUrls(spot.photos).map((url) => (
             <a key={url} href={url} target="_blank" rel="noopener noreferrer" className="block aspect-[4/3] overflow-hidden rounded-xl border border-line">
               <img src={url} alt="" loading="lazy" className="h-full w-full object-cover" />
             </a>

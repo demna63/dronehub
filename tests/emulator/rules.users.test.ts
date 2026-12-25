@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
 import { assertFails, assertSucceeds, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
+import { serverTimestamp } from 'firebase/firestore';
 import { createRulesEnv, seed } from './rulesEnv';
 
 let env: RulesTestEnvironment;
@@ -27,6 +28,16 @@ describe('users/{uid} create', () => {
     await assertSucceeds(db.doc('users/alice').set(newProfile('alice')));
   });
 
+  it('accepts the server timestamp the app writes as createdAt', async () => {
+    const db = env.authenticatedContext('alice').firestore();
+    await assertSucceeds(db.doc('users/alice').set({ ...newProfile('alice'), createdAt: serverTimestamp() }));
+  });
+
+  it('refuses an anonymous (demo) sign-in', async () => {
+    const db = env.authenticatedContext('anon1', { firebase: { sign_in_provider: 'anonymous' } }).firestore();
+    await assertFails(db.doc('users/anon1').set(newProfile('anon1')));
+  });
+
   it('refuses a profile for someone else', async () => {
     const db = env.authenticatedContext('alice').firestore();
     await assertFails(db.doc('users/bob').set(newProfile('bob')));
@@ -37,6 +48,10 @@ describe('users/{uid} create', () => {
     ['role: admin', { role: 'admin' }],
     ['isAdmin: true', { isAdmin: true }],
     ['reputation > 0', { reputation: 50 }],
+    ['isVerified: true', { isVerified: true }],
+    ['isBanned: false', { isBanned: false }],
+    ['an unknown field', { badge: 'gold' }],
+    ['a 101-character name', { name: 'x'.repeat(101) }],
   ])('refuses self-assigned privilege (%s)', async (_label, patch) => {
     const db = env.authenticatedContext('alice').firestore();
     await assertFails(db.doc('users/alice').set({ ...newProfile('alice'), ...patch }));

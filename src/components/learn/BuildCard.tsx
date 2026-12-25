@@ -2,12 +2,13 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { Wrench } from 'lucide-react';
 import { useLanguage } from '../../contexts/useLanguage';
+import { safePhotoUrls } from '../../utils/safeUrl';
 import type { LearnBuild } from '../../types';
 
 /** Grid tile for a build (profile, /builds). */
 const BuildCard: React.FC<{ build: LearnBuild; showState?: boolean }> = ({ build, showState = false }) => {
   const { t } = useLanguage();
-  const photo = build.photos?.[0];
+  const photo = safePhotoUrls(build.photos)[0];
   return (
     <Link to={`/builds/${build.id}`} className="block overflow-hidden rounded-2xl border border-line bg-surface transition-colors hover:border-accent/40">
       <div className="aspect-[4/3] bg-surface-2">

@@ -165,7 +165,17 @@ const checkIn = (db, input) => {
     // Trust 2: verified check-ins at N different events (one RSVP per event,
     // so every counted check-in is a different event). Never lowers a level,
     // never touches a moderator-set 3.
-    const promote = currentTrust < 2 && checkIns >= CONFIG.trust.level2MinCheckIns;
+    //
+    // An organiser can confirm anyone, anywhere, without an RSVP. That is right
+    // for counting a walk-in, but it let one host vouch a batch of throwaway,
+    // phone-less accounts up to trust 2 with two short events — skipping the
+    // phone check that trust 1 requires. So a host confirmation promotes only
+    // an account that has already verified its phone (trust 1); a trust-0
+    // pilot still gets the check-in counted and is promoted by a later geo
+    // check-in.
+    const promote = currentTrust < 2
+      && checkIns >= CONFIG.trust.level2MinCheckIns
+      && (method === 'geo' || currentTrust >= 1);
     recordLedger(tx, db, 'checkin', `${eventId}_${attendeeUid}`, { uid: attendeeUid, pillar: 'fly' });
     tx.set(attendee.ref, {
       ...statsPatch('fly', { checkIns: FieldValue.increment(1) }),
