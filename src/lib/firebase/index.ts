@@ -31,6 +31,7 @@ import {
   increment,
 } from 'firebase/firestore';
 import { getFirebaseConfig } from './config';
+import { PROFILE_NAME_MAX_LENGTH } from '../../constants/limits';
 
 export const app = initializeApp(getFirebaseConfig());
 
@@ -100,7 +101,8 @@ export const initializeUserProfile = async (
     // the document any signed-in account could read another member's address.
     await setDoc(userRef, {
       id: uid,
-      name: displayName || 'Pilot',
+      // firestore.rules caps the name on create (PROFILE_NAME_MAX_LENGTH).
+      name: (displayName || 'Pilot').slice(0, PROFILE_NAME_MAX_LENGTH),
       avatar: photoURL || '',
       reputation: 0,
       isAdmin: false,

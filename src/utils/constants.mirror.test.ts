@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { MIN_VOTES_FOR_VERDICT, PRIOR_MEAN, PRIOR_WEIGHT, RATING_MAX, RATING_MIN } from './telemetry';
-import { COMMENT_MAX_LENGTH, MESSAGE_MAX_LENGTH, POST_CONTENT_MAX_LENGTH, POST_TITLE_MAX_LENGTH } from '../constants/limits';
+import { COMMENT_MAX_LENGTH, MESSAGE_MAX_LENGTH, POST_CONTENT_MAX_LENGTH, POST_TITLE_MAX_LENGTH, PROFILE_NAME_MAX_LENGTH } from '../constants/limits';
 
 /**
  * Drift guards.
@@ -79,5 +79,6 @@ describe('input limits mirror firestore.rules', () => {
     for (const size of caps.get('content') ?? []) {
       expect(POST_CONTENT_MAX_LENGTH).toBeLessThanOrEqual(size);
     }
+    expect(caps.get('name')).toEqual([PROFILE_NAME_MAX_LENGTH]);
   });
 });

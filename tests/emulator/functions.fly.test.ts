@@ -241,6 +241,26 @@ describe('trust level 2', () => {
     expect((await adminDb.doc('users/pilot').get()).get('trustLevel')).toBeUndefined();
   });
 
+  it('host confirmations alone do not lift a phone-less pilot to 2', async () => {
+    const confirm = (eventId: string) =>
+      fly.checkIn(adminDb, { eventId, attendeeUid: 'pilot', callerUid: 'host', method: 'host', nowMs: START });
+    expect((await confirm('e1')).trustLevel).toBe(0);
+    expect((await confirm('e2')).trustLevel).toBe(0);
+    expect((await adminDb.doc('users/pilot').get()).get('trustLevel')).toBeUndefined();
+    expect((await userStats('pilot')).fly.checkIns).toBe(2);
+    // A later geo check-in, the pilot's own presence, promotes as usual.
+    await makeEvent('e3');
+    expect((await geo('e3', 'pilot')).trustLevel).toBe(2);
+  });
+
+  it('host confirmations promote a phone-verified pilot (trust 1) to 2', async () => {
+    await adminDb.doc('users/pilot').update({ trustLevel: 1, phoneVerified: true });
+    const confirm = (eventId: string) =>
+      fly.checkIn(adminDb, { eventId, attendeeUid: 'pilot', callerUid: 'host', method: 'host', nowMs: START });
+    await confirm('e1');
+    expect((await confirm('e2')).trustLevel).toBe(2);
+  });
+
   it('never lowers a moderator-set level 3', async () => {
     await adminDb.doc('users/pilot').update({ trustLevel: 3 });
     await geo('e1', 'pilot');

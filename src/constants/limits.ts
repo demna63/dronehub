@@ -10,3 +10,5 @@ export const MESSAGE_MAX_LENGTH = 2000;
 export const COMMENT_MAX_LENGTH = 2000;
 export const POST_TITLE_MAX_LENGTH = 300;
 export const POST_CONTENT_MAX_LENGTH = 20000;
+/** Profile display name, capped by `withinSize('name', 100)` on profile create. */
+export const PROFILE_NAME_MAX_LENGTH = 100;

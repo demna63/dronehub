@@ -11,6 +11,7 @@ import { useIsModerator } from '../../hooks/useIsModerator';
 import { usePilotNames } from '../../hooks/usePilotNames';
 import { groupParts } from '../../contracts/partsTaxonomy';
 import { deleteBuild, getBuild } from '../../services/buildsService';
+import { safePhotoUrls } from '../../utils/safeUrl';
 import type { LearnBuild, User } from '../../types';
 
 const CHIP = 'rounded-full border border-white/10 px-2.5 py-0.5 text-xs font-bold text-ink-2';
@@ -66,9 +67,9 @@ const BuildPage: React.FC<{ currentUser: User | null }> = ({ currentUser }) => {
         </p>
       </header>
 
-      {(build.photos ?? []).length > 0 && (
+      {safePhotoUrls(build.photos).length > 0 && (
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-          {(build.photos ?? []).map((url) => (
+          {safePhotoUrls(build.photos).map((url) => (
             <a key={url} href={url} target="_blank" rel="noopener noreferrer" className="block aspect-[4/3] overflow-hidden rounded-xl border border-line">
               <img src={url} alt="" loading="lazy" className="h-full w-full object-cover" />
             </a>

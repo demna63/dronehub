@@ -75,6 +75,9 @@ describe('spots: create', () => {
     ['unknown visibility', { visibility: 'secret' }],
     ['seven photos', { photos: Array(7).fill('https://x/y.jpg') }],
     ['a non-string photo', { photos: [42] }],
+    ['a javascript: photo', { photos: ['javascript:alert(document.domain)'] }],
+    ['a data: photo', { photos: ['https://x/ok.jpg', 'data:text/html,<script>1</script>'] }],
+    ['a plain http photo', { photos: ['http://x/y.jpg'] }],
     ['an unknown field', { phone: '+995555000000' }],
     ['latitude out of range', { lat: 91 }],
   ])('refuses %s', async (_label, patch) => {

@@ -75,6 +75,8 @@ describe('builds: write', () => {
     ['bad visibility', { visibility: 'secret' }],
     ['bad lang', { lang: 'ru' }],
     ['11 photos', { photos: Array(11).fill('https://x/y.jpg') }],
+    ['a javascript: photo', { photos: ['javascript:alert(1)'] }],
+    ['a javascript: tenth photo', { photos: [...Array(9).fill('https://x/y.jpg'), 'javascript:alert(1)'] }],
     ['41 parts', { parts: Array(41).fill({ category: 'other', brand: '', model: 'x' }) }],
     ['empty title', { title: '' }],
   ])('refuses %s', async (_l, patch) => {
