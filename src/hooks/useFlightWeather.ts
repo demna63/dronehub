@@ -79,18 +79,67 @@ const parseForecast = (data: OpenMeteoForecast): FlightWeather => {
  */
 let shared: Promise<FlightWeather | null> | null = null;
 
+/**
+ * The last Tbilisi reading, kept across page loads for a few minutes.
+ *
+ * Every page view used to call Open-Meteo, so a pilot clicking through five
+ * pages made five identical requests, and visitors behind one shared address
+ * (mobile carrier NAT, an office) ran into Open-Meteo's per-address limit
+ * (HTTP 429, seen in PageSpeed runs). Current conditions do not change in
+ * ten minutes. Only a parsed success is stored, never a failure.
+ */
+const WEATHER_CACHE_KEY = 'dhg:weather:tbilisi';
+const WEATHER_CACHE_TTL_MS = 10 * 60 * 1000;
+
+interface CachedWeather {
+  at: number;
+  weather: FlightWeather;
+}
+
+const readCachedWeather = (now: number): FlightWeather | null => {
+  try {
+    const raw = window.localStorage.getItem(WEATHER_CACHE_KEY);
+    if (!raw) return null;
+    const cached = JSON.parse(raw) as Partial<CachedWeather>;
+    if (typeof cached.at !== 'number' || !cached.weather) return null;
+    const age = now - cached.at;
+    // A clock moved backwards reads as a negative age: treat it as stale.
+    return age >= 0 && age < WEATHER_CACHE_TTL_MS ? cached.weather : null;
+  } catch {
+    // Storage blocked (private mode, quota) or a corrupt entry: just fetch.
+    return null;
+  }
+};
+
+const writeCachedWeather = (weather: FlightWeather, now: number): void => {
+  try {
+    window.localStorage.setItem(WEATHER_CACHE_KEY, JSON.stringify({ at: now, weather } satisfies CachedWeather));
+  } catch {
+    /* Best-effort. */
+  }
+};
+
 const loadWeather = (): Promise<FlightWeather | null> => {
   if (!shared) {
+    const cached = typeof window === 'undefined' ? null : readCachedWeather(Date.now());
+    if (cached) {
+      shared = Promise.resolve(cached);
+      return shared;
+    }
     shared = fetch(FORECAST_URL)
       .then(async (response) => {
         if (!response.ok) throw new Error(`Open-Meteo responded ${response.status}`);
-        return parseForecast((await response.json()) as OpenMeteoForecast);
+        const weather = parseForecast((await response.json()) as OpenMeteoForecast);
+        if (typeof window !== 'undefined') writeCachedWeather(weather, Date.now());
+        return weather;
       })
       .catch((error: unknown) => {
         // Deliberately null rather than plausible-looking numbers: a fallback
         // of calm weather evaluates to FLY and tells pilots conditions are
         // safe when nothing has been measured. Cleared so a later mount retries.
-        console.error('Weather fetch failed:', error);
+        // A warning, not an error: a third-party outage is not a fault in
+        // this page, and the strip already shows the reading as unknown.
+        console.warn('Weather fetch failed:', error);
         shared = null;
         return null;
       });
