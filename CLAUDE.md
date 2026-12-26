@@ -57,6 +57,11 @@ does not exist yet.
 - `functions/postSeo.js` — a post's raw-HTML body and JSON-LD, shared by the prerender and
   `postMeta`: every post is an `Article` with DroneHub Georgia as publisher; news-agent posts
   (`functions/newsPost.js`, config `newsPosts`) are `NewsArticle` with an Organization author
+- `functions/postThumbs.js` — `onPostImageUploaded`: every `posts/{name}` upload gets a 240×176
+  WebP at `posts/thumbs/{name}.webp` (public read, server-written). The feed derives that URL
+  from the original (`src/utils/postThumb.ts`, kept in step by `postThumb.test.ts`) and
+  `PostThumbnail` falls back to the original until it exists; `scripts/backfill-post-thumbs.mjs`
+  covers images uploaded before the trigger
 - `functions/postsSitemap.js` — `/sitemap-posts.xml`, every post read live from Firestore
   (`postsSitemap` function, CDN-cached an hour), so posts published after a deploy are listed;
   `sitemap.xml` stays build-time and also feeds the prerender

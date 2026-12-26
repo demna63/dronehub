@@ -9,7 +9,7 @@ import { telemetryDisplay } from '../utils/telemetry';
 import { feedExcerpt } from '../utils/feedExcerpt';
 import { postCategoryLabel } from '../utils/postCategory';
 import { PostTime } from './PostTime';
-import OptimizedImage from './OptimizedImage';
+import PostThumbnail from './PostThumbnail';
 
 export interface PostRowProps {
   post: Post;
@@ -216,7 +216,8 @@ const PostRow: React.FC<PostRowProps> = ({ post, isSaved, onToggleSave, canManag
       </div>
 
       {post.image && (
-        <OptimizedImage
+        <PostThumbnail
+          key={post.image}
           src={post.image}
           alt=""
           width={120}
