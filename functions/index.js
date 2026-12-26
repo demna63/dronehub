@@ -19,6 +19,7 @@ const qa = require('./reputation/qa');
 const deals = require('./trade/deals');
 const listings = require('./trade/listings');
 const photos = require('./trade/photos');
+const postThumbs = require('./postThumbs');
 const threads = require('./trade/threads');
 const reports = require('./trade/reports');
 const { onObjectFinalized } = require('firebase-functions/v2/storage');
@@ -315,6 +316,13 @@ exports.listingAction = onCall({ region: 'us-central1', cors: true }, (request) 
 exports.onListingPhotoUploaded = onObjectFinalized({ memory: '1GiB', timeoutSeconds: 120 }, (event) => {
   if (!photos.INBOX.test(event.data.name || '')) return null;
   return photos.handleListingUpload(db, getStorage().bucket(event.data.bucket), event.data);
+});
+
+// Feed thumbnails: posts/{name} → posts/thumbs/{name}.webp (functions/postThumbs.js).
+// Same bucket trigger region as onListingPhotoUploaded; each ignores the other's paths.
+exports.onPostImageUploaded = onObjectFinalized({ memory: '512MiB', timeoutSeconds: 60 }, (event) => {
+  if (!postThumbs.POST_IMAGE.test(event.data.name || '')) return null;
+  return postThumbs.handlePostImage(getStorage().bucket(event.data.bucket), event.data);
 });
 
 exports.removeListingPhoto = onCall({ region: 'us-central1', cors: true }, (request) => {
