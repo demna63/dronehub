@@ -3,7 +3,9 @@
 // poisoned entries on activate.
 // v6: brand v2 — every icon and the header lockup changed under the same URLs,
 // and APP_SHELL serves them cache-first.
-const CACHE_NAME = 'dronehub-shell-v6';
+// v7: the header lockup is now served as sized 1x/2x/3x copies (Logo.tsx);
+// precaching the 1153px master spent ~255 KB on files the page never shows.
+const CACHE_NAME = 'dronehub-shell-v7';
 
 /**
  * Paths that are precached for offline use but must NEVER be served from the
@@ -17,7 +19,7 @@ const CACHE_NAME = 'dronehub-shell-v6';
  */
 const NETWORK_FIRST = ['/', '/index.html'];
 
-const APP_SHELL = ['/', '/index.html', '/manifest.json', '/brand/dronehub-lockup.webp', '/brand/dronehub-lockup.png', '/brand/dhg-logo.webp', '/brand/dhg-logo.png', '/brand/favicon.ico', '/brand/icon.svg', '/brand/icon-192.png', '/brand/icon-512.png'];
+const APP_SHELL = ['/', '/index.html', '/manifest.json', '/brand/dronehub-lockup-146.webp', '/brand/dronehub-lockup-292.webp', '/brand/dronehub-lockup-146.png', '/brand/dhg-logo.webp', '/brand/dhg-logo.png', '/brand/favicon.ico', '/brand/icon.svg', '/brand/icon-192.png', '/brand/icon-512.png'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

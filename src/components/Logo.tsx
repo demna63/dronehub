@@ -30,10 +30,19 @@ const Logo: React.FC<LogoProps> = ({ className = '', iconOnly = false }) => {
 
   return (
     <span className={`inline-flex items-center shrink-0 ${className}`}>
+      {/*
+        Sized copies of the 1153×283 lockup, one per device pixel ratio. The header
+        shows it at 146×36, and shipping the full master cost ~86 KB on every first
+        visit for a 3.5 KB picture (Lighthouse "Improve image delivery").
+      */}
       <picture className="inline-flex items-center">
-        <source srcSet="/brand/dronehub-lockup.webp" type="image/webp" />
+        <source
+          srcSet="/brand/dronehub-lockup-146.webp 1x, /brand/dronehub-lockup-292.webp 2x, /brand/dronehub-lockup-438.webp 3x"
+          type="image/webp"
+        />
         <img
-          src="/brand/dronehub-lockup.png"
+          src="/brand/dronehub-lockup-146.png"
+          srcSet="/brand/dronehub-lockup-146.png 1x, /brand/dronehub-lockup-292.png 2x, /brand/dronehub-lockup-438.png 3x"
           alt="DroneHub Georgia"
           width={146}
           height={36}

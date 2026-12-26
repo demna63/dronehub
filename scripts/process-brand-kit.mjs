@@ -371,5 +371,16 @@ import('zlib').then(zlib => {
   fs.writeFileSync(outPng, lockupPng);
   convertToWebp(outPng, path.join(BRAND_DIR, 'dronehub-lockup.webp'), 95);
   convertToAvif(outPng, path.join(BRAND_DIR, 'dronehub-lockup.avif'));
+  // The header shows the lockup at 146×36 (src/components/Logo.tsx): 1x/2x/3x copies,
+  // so no visitor downloads the full-size master for it.
+  for (const width of [146, 292, 438]) {
+    const sizedPng = path.join(BRAND_DIR, `dronehub-lockup-${width}.png`);
+    try {
+      execFileSync('sips', ['--resampleWidth', String(width), outPng, '--out', sizedPng], { stdio: 'pipe' });
+      convertToWebp(sizedPng, path.join(BRAND_DIR, `dronehub-lockup-${width}.webp`), 90);
+    } catch (err) {
+      console.error(`Failed to size the lockup to ${width}px:`, err.message);
+    }
+  }
   console.log('\nAll brand assets processed successfully!');
 });
